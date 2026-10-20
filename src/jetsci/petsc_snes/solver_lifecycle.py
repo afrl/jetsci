@@ -294,6 +294,10 @@ def destroy_petsc_solver(solver_key: int):
     solver = __solver_dict.pop(solver_key, None)
     if solver is None:
         return None
+    if hasattr(solver[0], "_derivative_contexts"):
+        from .differentiable_snes import clear_derivative_contexts, unregister_primitive_context
+        clear_derivative_contexts(solver[0])
+        unregister_primitive_context(solver_key)
     solver[0].destroy()
     solver[1].destroy()
     if hasattr(PETSc, "garbage_cleanup"):

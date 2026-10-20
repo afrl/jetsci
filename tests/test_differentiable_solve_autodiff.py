@@ -84,7 +84,7 @@ def test_jax_and_petsc_equivalence():
     )
 
     sol_jax, _ = jetsci.differentiable_solve(jax_opts, residual, None, x0, phi)
-    sol_petsc, _ = jetsci.differentiable_solve(petsc_opts, residual, None, x0, phi)
+    sol_petsc, petsc_opts = jetsci.differentiable_solve(petsc_opts, residual, None, x0, phi)
     assert jnp.allclose(sol_jax, sol_petsc, atol=1e-5)
 
     jac_jax = jax.jacfwd(lambda p: jetsci.differentiable_solve(jax_opts, residual, None, x0, p)[0])(phi)
