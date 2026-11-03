@@ -26,6 +26,11 @@ Prioritize these JetSCI implementation improvements before test-level tuning:
    and output matrices. The current path allocates/duplicates matrices and
    converts the result per call, so it does not yet realize the intended
    batching benefit.
+   - The public PETSc `differentiable_solve` route now reaches the
+     block-capable companion primitive for its one-parameter form, but its
+     custom JAX primitive has no batching rule. Implement a batching rule that
+     packs vmapped linear RHS vectors as `(n_dofs, n_rhs)` columns so ordinary
+     public `vmap` reaches `KSP.matSolve`; keep one-RHS JVP behavior unchanged.
 8. Add value/pattern-aware reuse for JAX preconditioners and sparse-direct
    factorizations. `JAXLinearSolver.update_operator` currently rebuilds a
    preconditioner on every value update.
