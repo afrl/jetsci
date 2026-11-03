@@ -158,6 +158,7 @@ class PETScLinearSolver:
     _coo_data: COOData | None = None
     _shape: tuple[int, int] | None = None
     _sparsity_pattern: Any | None = None
+    _cuda_rebinder: Any | None = None
 
     def __post_init__(self):
         """Setup the KSP work objects if not already built."""
@@ -296,6 +297,40 @@ class PETScLinearSolver:
             out_vec.destroy()
             rhs_vec.destroy()
 
+    def prepare_cuda_rebinding(self, size: int):
+        """Prepare opt-in, single-device persistent Vec leases outside timings."""
+        from .cuda_vec_rebinding import CUDAVecRebinder
+        if self._cuda_rebinder is not None and self._cuda_rebinder.size != size:
+            self._cuda_rebinder.close()
+            self._cuda_rebinder = None
+        if self._cuda_rebinder is None:
+            self._cuda_rebinder = CUDAVecRebinder(size)
+
+    def solve_from_device_buffers_rebound(self, out, rhs, *, transpose=False, x0=None):
+        """Experimental ctypes CUDA leases; original DLPack method unchanged.
+
+        Explicitly includes two safety synchronizations per lease. Caller must
+        serialize operator changes and KSP use, as for the existing callback.
+        """
+        import cupy as cp
+
+        rhs_cupy = cp.from_dlpack(rhs, copy=False)
+        out_cupy = cp.asarray(out)
+        self.prepare_cuda_rebinding(rhs_cupy.size)
+        with self._cuda_rebinder.bind(rhs_cupy, out_cupy) as (rhs_vec, out_vec):
+            if x0 is not None:
+                initial = cp.from_dlpack(x0, copy=False)
+                if initial.shape != out_cupy.shape or initial.dtype != out_cupy.dtype or initial.device.id != out_cupy.device.id:
+                    raise ValueError("Rebound solve requires an initial guess matching output shape, dtype and CUDA device; no implicit conversion is performed.")
+                cp.copyto(out_cupy, initial)
+                cp.cuda.get_current_stream().synchronize()
+            self.ksp.setInitialGuessNonzero(x0 is not None)
+            if transpose:
+                self.ksp.solveTranspose(rhs_vec, out_vec)
+            else:
+                self.ksp.solve(rhs_vec, out_vec)
+            self.last_info = LinearSolverResultInfo(iterations=self.ksp.getIterationNumber())
+
     def solve_to_jax(self, rhs: jnp.ndarray, x0: jnp.ndarray | None = None) -> jnp.ndarray:
         """Solve and explicitly copy the PETSc Vec result into a JAX array."""
         self._ensure_size(rhs)
@@ -378,6 +413,9 @@ class PETScLinearSolver:
 
     def cleanup_work_vectors(self):
         """Destroy work objects."""
+        if self._cuda_rebinder is not None:
+            self._cuda_rebinder.close()
+            self._cuda_rebinder = None
         if self.vector_data is not None:
             self.vector_data.destroy()
             self.vector_data = None
@@ -622,6 +660,7 @@ class PETScNonlinearSolver:
         transpose: bool = False,
         x0=None,
         timing_stats: dict | None = None,
+        timing_stats: dict | None = None,
     ) -> None:
         """Solve the current SNES KSP directly into a JAX GPU output buffer.
 
@@ -629,6 +668,11 @@ class PETScNonlinearSolver:
         use from JAX's ``buffer_callback``.  PETSc Vec wrappers are temporary,
         but their data pointers alias the JAX callback buffers, so no host
         transfer or PETSc-owned RHS/output allocation is involved.
+
+        Optional timing_stats receives scalar, GPU-synchronized stage timings.
+        Synchronization deliberately perturbs execution: use only for profiling.
+        The synchronization-wait and host-call fields are nested diagnostics,
+        not additional costs to add to the exclusive stage timings.
 
         Optional timing_stats receives scalar, GPU-synchronized stage timings.
         Synchronization deliberately perturbs execution: use only for profiling.
@@ -654,8 +698,28 @@ class PETScNonlinearSolver:
 
             started = stamp()
             sync_wait = 0.0
+        profile = timing_stats is not None
+        if profile:
+            from time import perf_counter
+
+            timing_stats.clear()
+            sync_wait = 0.0
+
+            def stamp():
+                nonlocal sync_wait
+                before = perf_counter()
+                cp.cuda.runtime.deviceSynchronize()
+                after = perf_counter()
+                sync_wait += after - before
+                return after
+
+            started = stamp()
+            sync_wait = 0.0
         rhs_cupy = cp.from_dlpack(rhs, copy=False)
         out_cupy = cp.asarray(out)
+        if profile:
+            viewed = stamp()
+            timing_stats["buffer_views_s"] = viewed - started
         if profile:
             viewed = stamp()
             timing_stats["buffer_views_s"] = viewed - started
@@ -666,11 +730,18 @@ class PETScNonlinearSolver:
             if profile:
                 wrapped = stamp()
                 timing_stats["vec_create_s"] = wrapped - viewed
+            if profile:
+                wrapped = stamp()
+                timing_stats["vec_create_s"] = wrapped - viewed
             if x0 is None:
                 ksp.setInitialGuessNonzero(False)
             else:
                 out_cupy[...] = cp.from_dlpack(x0, copy=False)
                 ksp.setInitialGuessNonzero(True)
+            if profile:
+                configured = stamp()
+                timing_stats["initial_guess_s"] = configured - wrapped
+                host_start = perf_counter()
             if profile:
                 configured = stamp()
                 timing_stats["initial_guess_s"] = configured - wrapped
@@ -685,9 +756,20 @@ class PETScNonlinearSolver:
                 timing_stats["petsc_ksp_solve_s"] = solved - configured
                 timing_stats["ksp_host_call_s"] = host_finished - host_start
                 timing_stats["ksp_completion_wait_s"] = solved - host_finished
+            if profile:
+                host_finished = perf_counter()
+                solved = stamp()
+                timing_stats["petsc_ksp_solve_s"] = solved - configured
+                timing_stats["ksp_host_call_s"] = host_finished - host_start
+                timing_stats["ksp_completion_wait_s"] = solved - host_finished
         finally:
             out_vec.destroy()
             rhs_vec.destroy()
+        if profile:
+            finished = stamp()
+            timing_stats["vec_destroy_s"] = finished - solved
+            timing_stats["total_s"] = finished - started
+            timing_stats["diagnostic_sync_wait_s"] = sync_wait
         if profile:
             finished = stamp()
             timing_stats["vec_destroy_s"] = finished - solved
