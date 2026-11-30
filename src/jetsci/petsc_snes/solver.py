@@ -22,7 +22,7 @@ from ..petsc_ksp.linear_methods import (
     init_ksp,
     update_matrix_values,
 )
-from ..petsc_ksp.options import PETScMethodOptions
+from ..petsc_ksp.options import PETScMethodOptions, apply_preconditioner_side, apply_norm_type
 
 
 _PETSC_KSP_NAMES = {
@@ -38,6 +38,8 @@ _PETSC_PC_NAMES = {
     PreconditionerType.PETSC_NONE: "none",
     PreconditionerType.PETSC_JACOBI: "jacobi",
     PreconditionerType.PETSC_ILU: "ilu",
+    PreconditionerType.PETSC_ICC: "icc",
+    PreconditionerType.PETSC_AMG: "gamg",
 }
 
 
@@ -107,6 +109,8 @@ def _setup_petsc_linear_solver(
     ksp = PETSc.KSP().create(comm=PETSc.COMM_WORLD)
     ksp.setOperators(matrix, matrix)
     ksp.setType(_PETSC_KSP_NAMES.get(options.linear_solver_type, "cg"))
+    apply_preconditioner_side(ksp, options.linear_preconditioner_side)
+    apply_norm_type(ksp, options.linear_norm_type)
     ksp.setTolerances(
         rtol=options.linear_relative_tol,
         atol=options.linear_absolute_tol,
@@ -114,6 +118,7 @@ def _setup_petsc_linear_solver(
     )
     pc = ksp.getPC()
     pc.setType(_PETSC_PC_NAMES.get(options.linear_preconditioner_type, "none"))
+    #pc.setFactorLevels(2)
     ksp.setUp()
 
     solver.matrix_data = matrix
@@ -155,7 +160,6 @@ class PETScLinearSolver:
     _coo_data: COOData | None = None
     _shape: tuple[int, int] | None = None
     _sparsity_pattern: Any | None = None
-    _cuda_rebinder: Any | None = None
 
     def __post_init__(self):
         """Setup the KSP work objects if not already built."""
@@ -294,40 +298,6 @@ class PETScLinearSolver:
             out_vec.destroy()
             rhs_vec.destroy()
 
-    def prepare_cuda_rebinding(self, size: int):
-        """Prepare opt-in, single-device persistent Vec leases outside timings."""
-        from .cuda_vec_rebinding import CUDAVecRebinder
-        if self._cuda_rebinder is not None and self._cuda_rebinder.size != size:
-            self._cuda_rebinder.close()
-            self._cuda_rebinder = None
-        if self._cuda_rebinder is None:
-            self._cuda_rebinder = CUDAVecRebinder(size)
-
-    def solve_from_device_buffers_rebound(self, out, rhs, *, transpose=False, x0=None):
-        """Experimental ctypes CUDA leases; original DLPack method unchanged.
-
-        Explicitly includes two safety synchronizations per lease. Caller must
-        serialize operator changes and KSP use, as for the existing callback.
-        """
-        import cupy as cp
-
-        rhs_cupy = cp.from_dlpack(rhs, copy=False)
-        out_cupy = cp.asarray(out)
-        self.prepare_cuda_rebinding(rhs_cupy.size)
-        with self._cuda_rebinder.bind(rhs_cupy, out_cupy) as (rhs_vec, out_vec):
-            if x0 is not None:
-                initial = cp.from_dlpack(x0, copy=False)
-                if initial.shape != out_cupy.shape or initial.dtype != out_cupy.dtype or initial.device.id != out_cupy.device.id:
-                    raise ValueError("Rebound solve requires an initial guess matching output shape, dtype and CUDA device; no implicit conversion is performed.")
-                cp.copyto(out_cupy, initial)
-                cp.cuda.get_current_stream().synchronize()
-            self.ksp.setInitialGuessNonzero(x0 is not None)
-            if transpose:
-                self.ksp.solveTranspose(rhs_vec, out_vec)
-            else:
-                self.ksp.solve(rhs_vec, out_vec)
-            self.last_info = LinearSolverResultInfo(iterations=self.ksp.getIterationNumber())
-
     def solve_to_jax(self, rhs: jnp.ndarray, x0: jnp.ndarray | None = None) -> jnp.ndarray:
         """Solve and explicitly copy the PETSc Vec result into a JAX array."""
         self._ensure_size(rhs)
@@ -410,9 +380,6 @@ class PETScLinearSolver:
 
     def cleanup_work_vectors(self):
         """Destroy work objects."""
-        if self._cuda_rebinder is not None:
-            self._cuda_rebinder.close()
-            self._cuda_rebinder = None
         if self.vector_data is not None:
             self.vector_data.destroy()
             self.vector_data = None

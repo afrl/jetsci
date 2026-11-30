@@ -20,6 +20,9 @@ Differentiation is w.r.t. two RHS parameters, NOT sparse matrix entries.
 Set JETSCI_MATRIX_REBIND=1 to additionally benchmark persistent CUDA Vec
 rebinding against the existing callback, using identical KSP settings and AD.
 Rebinding setup is untimed; its conservative synchronization remains timed.
+JETSCI_MATRIX_EVENT_HANDOFF=1 adds direct callback pointers and CUDA events
+(CG/Jacobi only), without CuPy/DLPack in that callback. One completion-event
+host wait remains; this is not a fully asynchronous solve.
 Each matrix runs in a fresh child pytest process, including single-file runs.
 Large arrays are runtime JIT operands, not closed-over compilation constants.
 Keep XLA_PYTHON_CLIENT_PREALLOCATE=false in the launch environment so PETSc
@@ -232,6 +235,16 @@ def _run_matrix_benchmark(filename):
             solver.prepare_cuda_rebinding(n)
             cp.cuda.runtime.deviceSynchronize()
             rebind_setup_elapsed = perf_counter() - start
+        event_option = os.environ.get("JETSCI_MATRIX_EVENT_HANDOFF", "0")
+        if event_option not in {"0", "1"}:
+            raise ValueError("JETSCI_MATRIX_EVENT_HANDOFF must be 0 or 1")
+        use_events = event_option == "1"
+        event_setup_elapsed = None
+        if use_events:
+            start = perf_counter()
+            solver.prepare_cuda_event_rebinding(n)
+            cp.cuda.runtime.deviceSynchronize()
+            event_setup_elapsed = perf_counter() - start
         # PETSc owns its assembled numerical matrix after setValuesCOO. The
         # wrapper's retained COO and pattern are ONLY for future operator
         # updates, which this fixed-matrix benchmark never performs. Release
@@ -250,6 +263,9 @@ def _run_matrix_benchmark(filename):
             "cuda_rebinding": use_rebinding,
             "cuda_rebinding_setup_s": rebind_setup_elapsed,
             "cuda_rebinding_barriers": "device synchronization before place and before reset",
+            "cuda_event_handoff": use_events,
+            "cuda_event_setup_s": event_setup_elapsed,
+            "cuda_event_completion": "host wait on PETSc completion event before Vec reset; no global device barrier in callback",
             "jax_csr_bytes": sum(array.nbytes for array in (csr.data, csr.indices, csr.indptr)),
             "isolated_worker_pid": os.getpid(),
             "jit_matrix_operands": "explicit runtime inputs, not captured constants",
@@ -258,13 +274,16 @@ def _run_matrix_benchmark(filename):
 
         solve_lock = RLock()
 
-        def apply_petsc(out, b, transpose, rebound=False):
+        def apply_petsc(out, b, transpose, rebound=False, ctx=None, events=False):
             # Primal and tangent callbacks may be scheduled independently.
             # They share one mutable KSP, just as in the SNES device path.
             with solve_lock:
-                device_solve = (solver.solve_from_device_buffers_rebound if rebound
-                                else solver.solve_from_device_buffers)
-                device_solve(out=out, rhs=b, transpose=transpose)
+                if events:
+                    solver.solve_from_device_buffers_events(ctx, out=out, rhs=b, transpose=transpose)
+                else:
+                    device_solve = (solver.solve_from_device_buffers_rebound if rebound
+                                    else solver.solve_from_device_buffers)
+                    device_solve(out=out, rhs=b, transpose=transpose)
                 reason = int(solver.ksp.getConvergedReason())
                 if reason <= 0:
                     raise RuntimeError(f"PETSc {method} failed: transpose={transpose}, reason={reason}, iterations={solver.ksp.getIterationNumber()}. Inspect conditioning/settings; no fallback.")
@@ -291,12 +310,12 @@ def _run_matrix_benchmark(filename):
             )
 
         solvers = {"PETSc": jax.jit(petsc_solve), "JAX": jax.jit(jax_solve)}
-        if use_rebinding:
+        def make_alternative_solve(events):
             def rebound_callback(ctx, out, b):
-                apply_petsc(out, b, False, rebound=True)
+                apply_petsc(out, b, False, rebound=True, ctx=ctx, events=events)
 
             def rebound_transpose_callback(ctx, out, b):
-                apply_petsc(out, b, True, rebound=True)
+                apply_petsc(out, b, True, rebound=True, ctx=ctx, events=events)
 
             def rebound_solve_callback(_, b):
                 return buffer_callback(rebound_callback, jax.ShapeDtypeStruct(b.shape, b.dtype),
@@ -313,7 +332,12 @@ def _run_matrix_benchmark(filename):
                     transpose_solve=rebound_transpose_solve_callback, symmetric=(method == "cg"),
                 )
 
-            solvers["PETSc_rebound"] = jax.jit(rebound_solve)
+            return jax.jit(rebound_solve)
+
+        if use_rebinding:
+            solvers["PETSc_rebound"] = make_alternative_solve(events=False)
+        if use_events:
+            solvers["PETSc_events"] = make_alternative_solve(events=True)
 
         def make_objective(solve):
             def objective(p, operator, basis, diag, loss_weights):
@@ -383,7 +407,9 @@ def _run_matrix_benchmark(filename):
                   "first_s": first, "warmups_s": warmups, "samples_s": samples,
                   "median_s": medians, "jax_over_petsc": medians["JAX"] / medians["PETSc"],
                   "jax_over_rebound": medians["JAX"] / medians["PETSc_rebound"] if use_rebinding else None,
-                  "baseline_over_rebound": medians["PETSc"] / medians["PETSc_rebound"] if use_rebinding else None}), flush=True)
+                  "baseline_over_rebound": medians["PETSc"] / medians["PETSc_rebound"] if use_rebinding else None,
+                  "jax_over_events": medians["JAX"] / medians["PETSc_events"] if use_events else None,
+                  "baseline_over_events": medians["PETSc"] / medians["PETSc_events"] if use_events else None}), flush=True)
             _memory_snapshot("after_" + phase, filename)
     finally:
         destroy_linear_solver(options.solver_key)

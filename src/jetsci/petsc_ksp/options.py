@@ -6,6 +6,51 @@ from dataclasses import dataclass
 from enum import Enum, auto
 
 
+from petsc4py import PETSc
+
+
+def apply_preconditioner_side(ksp, side):
+    """Apply public PC side selection, leaving algorithm support to PETSc.
+
+    Explicit sides use PETSc's compatible default norm instead of JetSci's
+    legacy forced unpreconditioned norm (which excludes left GMRES).
+    Reset DEFAULT on reuse when a previously explicit side is cleared.
+    """
+
+
+    sides = {
+        # PC_SIDE_DEFAULT=-1 is not exported as PC.Side.DEFAULT by petsc4py 3.24.
+        None: -1,
+        "left": PETSc.PC.Side.LEFT,
+        "right": PETSc.PC.Side.RIGHT,
+        "symmetric": PETSc.PC.Side.SYMMETRIC,
+    }
+    ksp.setPCSide(sides[side])
+    if side is not None:
+        ksp.setNormType(PETSc.KSP.NormType.DEFAULT)
+
+
+
+def apply_norm_type(ksp, norm_type):
+    """Apply explicit public norm selection after PC-side configuration.
+
+    None retains the caller's legacy/automatic selection. No substitution is
+    made for incompatible norm/side/method choices; PETSc raises at setup.
+    """
+    if norm_type is None:
+        return
+    from petsc4py import PETSc
+
+    norms = {
+        "default": PETSc.KSP.NormType.DEFAULT,
+        "preconditioned": PETSc.KSP.NormType.PRECONDITIONED,
+        "unpreconditioned": PETSc.KSP.NormType.UNPRECONDITIONED,
+        "natural": PETSc.KSP.NormType.NATURAL,
+        "none": PETSc.KSP.NormType.NONE,
+    }
+    ksp.setNormType(norms[norm_type])
+
+
 class PETScMatrixType(Enum):
     AIJ = auto()
     AIJCUSPARSE = auto()

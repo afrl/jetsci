@@ -183,15 +183,18 @@ def differentiable_linear_solve(
                     _, vjp_fn = jax.vjp(A_val, dummy)
                     return vjp_fn(v)[0]
         elif isinstance(A_val, COOData) or (hasattr(A_val, "rows") and hasattr(A_val, "cols") and hasattr(A_val, "vals")):
+            # custom_linear_solve solves a square system. The RHS array shape
+            # is static under tracing; COO shape VALUES may be JAX tracers.
+            # Do not int() an array-valued metadata entry inside the matvec.
             if not transpose:
-                A_matvec = lambda v: jnp.zeros(int(A_val.shape[0]), dtype=v.dtype).at[A_val.rows].add(A_val.vals * v[A_val.cols])
+                A_matvec = lambda v: jnp.zeros(b_val.shape, dtype=v.dtype).at[A_val.rows].add(A_val.vals * v[A_val.cols])
             else:
-                A_matvec = lambda v: jnp.zeros(int(A_val.shape[1]), dtype=v.dtype).at[A_val.cols].add(A_val.vals * v[A_val.rows])
+                A_matvec = lambda v: jnp.zeros(b_val.shape, dtype=v.dtype).at[A_val.cols].add(A_val.vals * v[A_val.rows])
         elif isinstance(A_val, jsparse.COO):
             if not transpose:
-                A_matvec = lambda v: jnp.zeros(int(A_val.shape[0]), dtype=v.dtype).at[A_val.row].add(A_val.data * v[A_val.col])
+                A_matvec = lambda v: jnp.zeros(b_val.shape, dtype=v.dtype).at[A_val.row].add(A_val.data * v[A_val.col])
             else:
-                A_matvec = lambda v: jnp.zeros(int(A_val.shape[1]), dtype=v.dtype).at[A_val.col].add(A_val.data * v[A_val.row])
+                A_matvec = lambda v: jnp.zeros(b_val.shape, dtype=v.dtype).at[A_val.col].add(A_val.data * v[A_val.row])
         else:
             A_dense = jnp.asarray(A_val)
             if not transpose:

@@ -26,6 +26,8 @@ class PreconditionerType(Enum):
     PETSC_NONE   = auto()
     PETSC_JACOBI = auto()
     PETSC_ILU    = auto()
+    PETSC_ICC    = auto()
+    PETSC_AMG    = auto()
 
     @property
     def is_jax(self) -> bool:
@@ -82,8 +84,41 @@ class LinearSolverOptions:
 
     solver_key:                 int | None = None
     petsc_mat_type:             str = "aijcusparse"
+    # None preserves legacy norm/side selection. An explicit side lets PETSc
+    # choose a compatible residual norm; support depends on the KSP method.
+    linear_preconditioner_side: str | None = None
+    # Explicit norm overrides automatic PC-side norm selection. "none"
+    # disables residual-norm convergence testing; None retains legacy behavior.
+    linear_norm_type:           str | None = None
 
     def __post_init__(self):
+        if self.linear_norm_type is not None:
+            if self.linear_norm_type not in (
+                "default", "preconditioned", "unpreconditioned", "natural", "none",
+            ):
+                raise ValueError(
+                    f"Expected linear_norm_type='default', 'preconditioned', "
+                    f"'unpreconditioned', 'natural', 'none', or None; received "
+                    f"{self.linear_norm_type!r}. Select a PETSc-supported norm "
+                    "for the chosen solver and preconditioning side."
+                )
+            if isinstance(self.linear_solver_type, LinearSolverType) and not self.linear_solver_type.is_petsc:
+                raise ValueError(
+                    "linear_norm_type is a PETSc-only option. Use a PETSc "
+                    "linear_solver_type or leave linear_norm_type=None for JAX."
+                )
+        if self.linear_preconditioner_side is not None:
+            if self.linear_preconditioner_side not in ("left", "right", "symmetric"):
+                raise ValueError(
+                    f"Expected linear_preconditioner_side='left', 'right', 'symmetric', or None; "
+                    f"received {self.linear_preconditioner_side!r}. Set an explicit supported "
+                    "side; PETSc will reject side/method combinations it cannot solve."
+                )
+            if isinstance(self.linear_solver_type, LinearSolverType) and not self.linear_solver_type.is_petsc:
+                raise ValueError(
+                    "linear_preconditioner_side is a PETSc-only option. "
+                    "Use a PETSc linear_solver_type or leave the side as None for JAX."
+                )
         if not isinstance(self.linear_solver_type, LinearSolverType):
             raise TypeError(
                 f"linear_solver_type must be an instance of LinearSolverType, got {self.linear_solver_type!r}. "

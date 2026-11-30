@@ -1,0 +1,309 @@
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+RECOVERY_CONFIG matrix=/home/alberto/Projects/JetSCI/tests/matrixFiles/sparse_matrix_coo_sparcityScaling_5.csv; n=1500; nnz=109748; gmres/none; restart=1500; max_inner_iterations=15000; shift=0; petsc_scalar_dtype=float64; jax_dtype=float64; petsc_int_dtype=int32; petsc_version=(3, 24, 5); jax_version=0.10.1
+RECOVERY_MATVEC backend=PETSc_GPU; probe=0; matrix_type=seqaijcusparse; error_l2=1.0672925964e-13; bound=3.28085279548e-10; accepted=True
+RECOVERY_MATVEC backend=PETSc_GPU; probe=1; matrix_type=seqaijcusparse; error_l2=1.08117466388e-13; bound=3.37306902976e-10; accepted=True
+RECOVERY_MATVEC backend=PETSc_GPU; probe=2; matrix_type=seqaijcusparse; error_l2=1.08729156781e-13; bound=3.41104102212e-10; accepted=True
+RECOVERY_MATVEC backend=PETSc_CPU; probe=0; matrix_type=seqaij; error_l2=0; bound=3.28085279548e-10; accepted=True
+RECOVERY_MATVEC backend=PETSc_CPU; probe=1; matrix_type=seqaij; error_l2=0; bound=3.37306902976e-10; accepted=True
+RECOVERY_MATVEC backend=PETSc_CPU; probe=2; matrix_type=seqaij; error_l2=0; bound=3.41104102212e-10; accepted=True
+RECOVERY_KSP_VIEW backend=PETSc_GPU_default
+[1792619226.488378] [alberto-office-desktop:524941:0]     ucp_context.c:2504 UCX  INFO  Version 1.21.0 (loaded from /home/alberto/ucx-cuda/lib/libucp.so.0)
+[1792619227.257995] [alberto-office-desktop:524941:0]          parser.c:2390 UCX  WARN  unused environment variable: UCX_HOME
+[1792619227.257995] [alberto-office-desktop:524941:0]          parser.c:2390 UCX  WARN  (set UCX_WARN_UNUSED_ENV_VARS=n to suppress this warning)
+[1792619227.257998] [alberto-office-desktop:524941:0]          parser.c:2399 UCX  INFO  UCX_* env variables: UCX_MEMTYPE_CACHE=n UCX_TLS=cuda,sm,self UCX_LOG_LEVEL=info
+[1792619227.262865] [alberto-office-desktop:524941:0]     ucp_context.c:2504 UCX  INFO  Version 1.21.0 (loaded from /home/alberto/ucx-cuda/lib/libucp.so.0)
+KSP Object: 1 MPI process
+  type: gmres
+    restart=1500, using Classical (unmodified) Gram-Schmidt Orthogonalization with no iterative refinement
+    happy breakdown tolerance 1e-30
+  maximum iterations=15000, initial guess is zero
+  tolerances: relative=1e-08, absolute=1e-12, divergence=10000.
+  left preconditioning
+  using PRECONDITIONED norm type for convergence test
+PC Object: 1 MPI process
+  type: none
+  linear system matrix = precond matrix:
+  Mat Object: 1 MPI process
+    type: seqaijcusparse
+    rows=1500, cols=1500
+    total: nonzeros=109748, allocated nonzeros=109748
+    total number of mallocs used during MatSetValues calls=0
+      not using I-node routines
+RECOVERY PETSc_GPU_default: true_residual=1.20344355358; bound=3.27085279548e-06; relative_x_error=0.06306212007; accepted=False
+RECOVERY_STATUS backend=PETSc_GPU_default; reason=-5; iterations=3000; reported_residual=0.0389818431027
+RECOVERY_KSP_VIEW backend=PETSc_GPU_modified
+KSP Object: (recovery_petsc_gpu_modified_) 1 MPI process
+  type: gmres
+    restart=1500, using Modified Gram-Schmidt Orthogonalization
+    happy breakdown tolerance 1e-30
+  maximum iterations=15000, initial guess is zero
+  tolerances: relative=1e-08, absolute=1e-12, divergence=10000.
+  left preconditioning
+  using PRECONDITIONED norm type for convergence test
+PC Object: (recovery_petsc_gpu_modified_) 1 MPI process
+  type: none
+  linear system matrix = precond matrix:
+  Mat Object: 1 MPI process
+    type: seqaijcusparse
+    rows=1500, cols=1500
+    total: nonzeros=109748, allocated nonzeros=109748
+    total number of mallocs used during MatSetValues calls=0
+      not using I-node routines
+RECOVERY PETSc_GPU_modified: true_residual=4.85344000717e-12; bound=3.27085279548e-06; relative_x_error=1.54336932365e-14; accepted=True
+RECOVERY_STATUS backend=PETSc_GPU_modified; reason=3; iterations=1500; reported_residual=1.07528265704e-13
+RECOVERY_KSP_VIEW backend=PETSc_CPU_default
+KSP Object: 1 MPI process
+  type: gmres
+    restart=1500, using Classical (unmodified) Gram-Schmidt Orthogonalization with no iterative refinement
+    happy breakdown tolerance 1e-30
+  maximum iterations=15000, initial guess is zero
+  tolerances: relative=1e-08, absolute=1e-12, divergence=10000.
+  left preconditioning
+  using PRECONDITIONED norm type for convergence test
+PC Object: 1 MPI process
+  type: none
+  linear system matrix = precond matrix:
+  Mat Object: 1 MPI process
+    type: seqaij
+    rows=1500, cols=1500
+    total: nonzeros=109748, allocated nonzeros=109748
+    total number of mallocs used during MatSetValues calls=0
+      not using I-node routines
+RECOVERY PETSc_CPU_default: true_residual=2.45486962712e-12; bound=3.27085279548e-06; relative_x_error=3.22775907404e-14; accepted=True
+RECOVERY_STATUS backend=PETSc_CPU_default; reason=3; iterations=1500; reported_residual=8.87087835704e-13
+RECOVERY_KSP_VIEW backend=PETSc_CPU_modified
+KSP Object: (recovery_petsc_cpu_modified_) 1 MPI process
+  type: gmres
+    restart=1500, using Modified Gram-Schmidt Orthogonalization
+    happy breakdown tolerance 1e-30
+  maximum iterations=15000, initial guess is zero
+  tolerances: relative=1e-08, absolute=1e-12, divergence=10000.
+  left preconditioning
+  using PRECONDITIONED norm type for convergence test
+PC Object: (recovery_petsc_cpu_modified_) 1 MPI process
+  type: none
+  linear system matrix = precond matrix:
+  Mat Object: 1 MPI process
+    type: seqaij
+    rows=1500, cols=1500
+    total: nonzeros=109748, allocated nonzeros=109748
+    total number of mallocs used during MatSetValues calls=0
+      not using I-node routines
+RECOVERY PETSc_CPU_modified: true_residual=8.69516390872e-12; bound=3.27085279548e-06; relative_x_error=2.61423508876e-14; accepted=True
+RECOVERY_STATUS backend=PETSc_CPU_modified; reason=3; iterations=1500; reported_residual=8.2946426648e-13
+RECOVERY JAX_CSR: true_residual=1.69230176033e-12; bound=3.27085279548e-06; relative_x_error=1.4045273266e-14; accepted=True
+RECOVERY JAX: info=0
+RECOVERY_SUMMARY failed_checks=['PETSc_GPU_default']
+F
+=================================== FAILURES ===================================
+_________________________ test_sparse_vector_recovery __________________________
+
+    def test_sparse_vector_recovery():
+        if not any(device.platform == "gpu" for device in jax.devices()):
+            pytest.skip("Run on the Linux CUDA/PETSc worker; no CPU fallback.")
+        if PETSc.COMM_WORLD.getSize() != 1:
+            pytest.skip("This diagnostic uses one GPU and one MPI rank; run without mpiexec.")
+        if os.environ.get("PETSC_OPTIONS", "").strip():
+            raise ValueError("Unset PETSC_OPTIONS for this controlled CPU/GPU orthogonalization comparison; no external solver overrides are allowed.")
+        if np.dtype(PETSc.ScalarType) != np.dtype(np.float64):
+            raise ValueError(f"Expected real float64 PETSc scalars to match JAX, received {np.dtype(PETSc.ScalarType)}. Use a real double-precision PETSc build before comparing these paths.")
+    
+        filename = os.environ.get("JETSCI_RECOVERY_MATRIX")
+        if filename:
+            path = Path(filename)
+            if not path.is_absolute():
+                path = Path(__file__).parent / "matrixFiles" / path
+            entries = np.loadtxt(path, delimiter=",", ndmin=2)
+            if (entries.shape[1] != 3 or not np.isfinite(entries).all()
+                    or np.any(entries[:, :2] < 1)
+                    or not np.equal(entries[:, :2], np.floor(entries[:, :2])).all()):
+                raise ValueError("Expected finite one-based integer row,col,value CSV triplets; inspect the input file. No index or value repair is performed.")
+            rows, cols = entries[:, :2].astype(np.int64).T - 1
+            n = int(max(rows.max(), cols.max()) + 1)
+            a = sparse.coo_matrix((entries[:, 2], (rows, cols)), shape=(n, n)).tocsr()
+            description = str(path)
+        else:
+            n = 100
+            a = sparse.diags((-np.ones(n - 1), 4 * np.ones(n), -.5 * np.ones(n - 1)),
+                             offsets=(-1, 0, 1), shape=(n, n), format="csr")
+            description = "100x100 nonsymmetric tridiagonal: lower=-1, diagonal=4, upper=-0.5"
+        a.sum_duplicates()
+        a.eliminate_zeros()
+        a.sort_indices()
+        pc = os.environ.get("JETSCI_RECOVERY_PC", "jacobi").lower()
+        if pc not in ("jacobi", "none"):
+            raise ValueError("Select JETSCI_RECOVERY_PC=jacobi|none; no preconditioner fallback is performed.")
+        diagonal = a.diagonal()
+        if pc == "jacobi" and np.any(diagonal == 0):
+            raise ValueError("This matrix has a zero diagonal, so Jacobi is undefined. Explicitly set JETSCI_RECOVERY_PC=none to test the unchanged matrix; no diagonal shift was applied.")
+    
+        x_true = np.random.default_rng(42).normal(size=n)
+        b = a @ x_true
+        rtol, atol = 1e-8, 1e-12
+        restart, cycles = n, 10
+        bound = max(atol, rtol * np.linalg.norm(b))
+        print(f"RECOVERY_CONFIG matrix={description}; n={n}; nnz={a.nnz}; gmres/{pc}; "
+              f"restart={restart}; max_inner_iterations={restart * cycles}; shift=0; "
+              f"petsc_scalar_dtype={np.dtype(PETSc.ScalarType)}; jax_dtype=float64; "
+              f"petsc_int_dtype={np.dtype(PETSc.IntType)}; petsc_version={PETSc.Sys.getVersion()}; "
+              f"jax_version={jax.__version__}", flush=True)
+    
+        failures = []
+    
+        def report(name, x):
+            residual = float(np.linalg.norm(a @ x - b))
+            error = float(np.linalg.norm(x - x_true) / np.linalg.norm(x_true))
+            valid = bool(np.isfinite(x).all() and residual <= bound and error <= 1e-5)
+            print(f"RECOVERY {name}: true_residual={residual:.12g}; bound={bound:.12g}; "
+                  f"relative_x_error={error:.12g}; accepted={valid}", flush=True)
+            return valid
+    
+        coo = a.tocoo()
+        options = jetsci.LinearSolverOptions(
+            linear_solver_type=jetsci.LinearSolverType.PETSC_GMRES,
+            linear_preconditioner_type=(jetsci.PreconditionerType.PETSC_JACOBI
+                                       if pc == "jacobi" else jetsci.PreconditionerType.PETSC_NONE),
+            linear_relative_tol=rtol, linear_absolute_tol=atol, linear_max_iter=restart * cycles,
+        )
+        solver, options = build_linear_solver_with_reuse(options, jetsci.COOData(
+            shape=jnp.asarray(a.shape), rows=jnp.asarray(coo.row),
+            cols=jnp.asarray(coo.col), vals=jnp.asarray(coo.data)))
+        def fresh_ksp(matrix, name, modified):
+            ksp = PETSc.KSP().create(comm=PETSc.COMM_SELF)
+            try:
+                ksp.setOperators(matrix, matrix)
+                ksp.setType("gmres")
+                ksp.getPC().setType(pc)
+                ksp.setTolerances(rtol=rtol, atol=atol, max_it=restart * cycles)
+                ksp.setGMRESRestart(restart)
+                ksp.setPCSide(PETSc.PC.Side.LEFT)
+                ksp.setNormType(PETSc.KSP.NormType.PRECONDITIONED)
+                ksp.setInitialGuessNonzero(False)
+                if modified:
+                    # PETSc 3.24's documented option selects modified GS. Scope
+                    # it to this fresh KSP; do not depend on newer petsc4py setters.
+                    prefix = f"recovery_{name.lower()}_"
+                    key = prefix + "ksp_gmres_modifiedgramschmidt"
+                    db = PETSc.Options()
+                    if db.hasName(key):
+                        raise ValueError(f"Option {key} already exists; clear it before this controlled experiment.")
+                    ksp.setOptionsPrefix(prefix)
+                    try:
+                        db[key] = "true"
+                        ksp.setFromOptions()
+                    finally:
+                        if db.hasName(key):
+                            del db[key]
+                ksp.setUp()
+                assert ksp.getType() == "gmres" and ksp.getPC().getType() == pc
+                print(f"RECOVERY_KSP_VIEW backend={name}", flush=True)
+                ksp.view()  # Records actual orthogonalization, not just requested flags.
+                return ksp
+            except BaseException:
+                ksp.destroy()
+                raise
+    
+        cpu_matrix = None
+        b_vec = x_vec = cpu_b = cpu_x = None
+        try:
+            # An independent CPU CSR import bypasses JetSCI's COO/device assembly.
+            cpu_csr = (a.indptr.astype(PETSc.IntType), a.indices.astype(PETSc.IntType),
+                       a.data.astype(PETSc.ScalarType))
+            cpu_matrix = PETSc.Mat().createAIJ(size=a.shape, csr=cpu_csr, comm=PETSc.COMM_SELF)
+            cpu_matrix.assemble()
+            cpu_x, cpu_b = cpu_matrix.createVecs()
+            assert cpu_matrix.getType() == "seqaij", cpu_matrix.getType()
+            assert "cusparse" in solver.operator_matrix.getType(), solver.operator_matrix.getType()
+            b_gpu = cp.asarray(b, dtype=PETSc.ScalarType)
+            x_gpu = cp.zeros(n, dtype=PETSc.ScalarType)
+            b_vec = PETSc.Vec().createWithDLPack(b_gpu, size=n)
+            x_vec = PETSc.Vec().createWithDLPack(x_gpu, size=n)
+    
+            probes = (x_true, np.ones(n), np.random.default_rng(123).normal(size=n))
+            for backend, operator in (("PETSc_GPU", solver.operator_matrix), ("PETSc_CPU", cpu_matrix)):
+                for index, probe in enumerate(probes):
+                    expected_product = a @ probe
+                    if backend == "PETSc_GPU":
+                        cp.copyto(x_gpu, cp.asarray(probe))
+                        x_vec.stateIncrease()  # External writes invalidate cached metadata.
+                        cp.cuda.runtime.deviceSynchronize()
+                        operator.mult(x_vec, b_vec)
+                        cp.cuda.runtime.deviceSynchronize()
+                        product = cp.asnumpy(b_gpu)
+                    else:
+                        cpu_x.getArray()[:] = probe
+                        cpu_x.stateIncrease()
+                        operator.mult(cpu_x, cpu_b)
+                        product = cpu_b.getArray(readonly=True).copy()
+                    error = float(np.linalg.norm(product - expected_product))
+                    product_bound = 1e-12 * float(np.linalg.norm(expected_product)) + 1e-12
+                    valid = bool(np.isfinite(product).all() and error <= product_bound)
+                    print(f"RECOVERY_MATVEC backend={backend}; probe={index}; matrix_type={operator.getType()}; "
+                          f"error_l2={error:.12g}; bound={product_bound:.12g}; accepted={valid}", flush=True)
+                    if not valid:
+                        failures.append(f"{backend}_matvec_{index}")
+    
+            for backend, operator in (("PETSc_GPU", solver.operator_matrix), ("PETSc_CPU", cpu_matrix)):
+                for modified in (False, True):
+                    name = backend + ("_modified" if modified else "_default")
+                    ksp = fresh_ksp(operator, name, modified)
+                    try:
+                        if backend == "PETSc_GPU":
+                            cp.copyto(b_gpu, cp.asarray(b))
+                            x_gpu.fill(0)
+                            b_vec.stateIncrease()
+                            x_vec.stateIncrease()
+                            cp.cuda.runtime.deviceSynchronize()
+                            ksp.solve(b_vec, x_vec)
+                            cp.cuda.runtime.deviceSynchronize()
+                            recovered = cp.asnumpy(x_gpu)
+                        else:
+                            cpu_b.getArray()[:] = b
+                            cpu_b.stateIncrease()
+                            cpu_x.set(0)
+                            ksp.solve(cpu_b, cpu_x)
+                            recovered = cpu_x.getArray(readonly=True).copy()
+                        valid = report(name, recovered)
+                        reason = int(ksp.getConvergedReason())
+                        print(f"RECOVERY_STATUS backend={name}; reason={reason}; iterations={ksp.getIterationNumber()}; "
+                              f"reported_residual={ksp.getResidualNorm():.12g}", flush=True)
+                        if not valid or reason <= 0:
+                            failures.append(name)
+                    finally:
+                        ksp.destroy()
+    
+            csr = jsparse.CSR((jnp.asarray(a.data), jnp.asarray(a.indices, dtype=jnp.int32),
+                              jnp.asarray(a.indptr, dtype=jnp.int32)), shape=a.shape)
+            diag = jnp.asarray(diagonal)
+            x_jax, info = jax.scipy.sparse.linalg.gmres(
+                csr, jnp.asarray(b), x0=jnp.zeros(n, dtype=jnp.float64),
+                M=(lambda v: v / diag) if pc == "jacobi" else None,
+                tol=rtol, atol=atol, restart=restart, maxiter=cycles, solve_method="incremental",
+            )
+            x_jax.block_until_ready()
+            jax_ok = report("JAX_CSR", np.asarray(x_jax))
+            print(f"RECOVERY JAX: info={info}", flush=True)
+    
+            if not jax_ok:
+                failures.append("JAX_CSR")
+            print(f"RECOVERY_SUMMARY failed_checks={failures}", flush=True)
+>           assert not failures, f"Vector recovery diagnostic failed: {failures}. All variants were reported; no failure was silently accepted."
+E           AssertionError: Vector recovery diagnostic failed: ['PETSc_GPU_default']. All variants were reported; no failure was silently accepted.
+E           assert not ['PETSc_GPU_default']
+
+tests/test_sparse_vector_recovery.py:229: AssertionError
+=============================== warnings summary ===============================
+../../venvs/mpi-gpu/lib/python3.12/site-packages/jaxopt/__init__.py:59
+  /home/alberto/venvs/mpi-gpu/lib/python3.12/site-packages/jaxopt/__init__.py:59: DeprecationWarning: JAXopt is no longer maintained. See https://docs.jax.dev/en/latest/ for alternatives.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_sparse_vector_recovery.py::test_sparse_vector_recovery - As...
+1 failed, 1 warning in 41.63s
+[1792619268.167653] [alberto-office-desktop:524941:0]           async.c:714  UCX  DIAG  async handler table is not empty during exit (contains 1 elems)
+[1792619268.167657] [alberto-office-desktop:524941:0]          thread.c:433  UCX  DIAG  async thread still running (use count 1)
+[1792619268.167658] [alberto-office-desktop:524941:0]          thread.c:433  UCX  DIAG  async thread still running (use count 1)
