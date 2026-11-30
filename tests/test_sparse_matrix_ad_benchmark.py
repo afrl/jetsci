@@ -377,7 +377,7 @@ def _run_matrix_benchmark(filename):
                     print("MATRIX_CHECK " + json.dumps({"backend": name, "residual_norm": residual_norm,
                           "requested_residual_bound": bound,
                           "relative_solution_error": float(jnp.linalg.norm(x - expected_x) / jnp.linalg.norm(expected_x)),
-                          "petsc_iterations": solver.ksp.getIterationNumber() if name.startswith("PETSc") else None}), flush=True)
+                          "petsc_iterations": solver.ksp.getIterationNumber() if name == "PETSc" else None}), flush=True)
                     assert residual_norm <= 5 * bound, (name, residual_norm, bound)
                     np.testing.assert_allclose(x, expected_x, rtol=check_tol, atol=check_tol)
                 elif phase == "solve_plus_jvp":

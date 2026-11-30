@@ -48,13 +48,6 @@ does not expose one. Its solution is checked against native CG and the exact
 manufactured solution. Its timing is NEVER used as a native JAX headline time.
 No FEA imports, private JAX imports, CPU fallback, dense matrices or MPI claims.
 
-DIAG_REBIND=1 opts into an additional JetSci_rebound_callback backend (default 0).
-Requires src/jetsci/petsc_snes/cuda_vec_rebinding.py and updated solver.py. Uses
-cached ctypes VecCUDAPlaceArray/ResetArray and persistent CUDA vectors. TWO
-explicit device synchronizations per call enforce conservative lease lifetime;
-their cost is INCLUDED. No constructor workaround or silent fallback. Clean
-workers also exercise changing RHS buffers, transpose, Python-exception cleanup
-and vector resize after headline timing. Production default remains DLPack.
 """
 
 from contextlib import contextmanager
@@ -190,9 +183,6 @@ def run_diagnostics(filename, mode):
         raise ValueError(f"Expected clean/callback/events/trace worker, received {mode!r}.")
     if not any(d.platform == "gpu" for d in jax.devices()):
         pytest.skip("Requires CUDA JAX/PETSc, no CPU fallback.")
-    rebind_flag = os.environ.get("JETSCI_DENSITY_DIAG_REBIND", "0")
-    if rebind_flag not in ("0", "1"):
-        raise ValueError("JETSCI_DENSITY_DIAG_REBIND must be 0 or 1; no fallback between paths.")
     reductions = choices("DIAG_REDUCTIONS", "standard,single", ("standard", "single"))
     norms = choices("DIAG_NORMS", "euclidean", ("euclidean", "natural"))
     rhs_labels = choices("DIAG_RHS", "primal", ("primal", "tangent"))
@@ -226,7 +216,7 @@ def run_diagnostics(filename, mode):
             stream.write(line + "\n")
             stream.flush()
 
-        emit("CONFIG", diagnostic_revision=3, rebind_enabled=rebind_flag == "1", nnz=matrix.nnz, original_nnz=original.nnz,
+        emit("CONFIG", diagnostic_revision=2, nnz=matrix.nnz, original_nnz=original.nnz,
              density_percent=100 * matrix.nnz / n ** 2, original_density_percent=100 * original.nnz / n ** 2,
              shift=shift, shift_option=shift_option, symmetry_error=symmetry, spd_lower_bound=spd_bound,
              rtol=rtol, atol=atol, reductions=reductions, norms=norms, natural_factor=natural_factor,
@@ -337,25 +327,11 @@ def diagnose_variant(matrix, csr, diag, rhs, native, reduction, norm, natural_fa
             viewer.destroy()
         emit("FILES", variant=variant, ksp_view=str(view_path))
         lock = RLock()
-        use_rebinding = os.environ.get("JETSCI_DENSITY_DIAG_REBIND", "0") == "1"
-        if use_rebinding:
-            rebind_start = perf_counter()
-            solver.prepare_cuda_rebinding(matrix.shape[0])
-            cp.cuda.runtime.deviceSynchronize()
-            emit("REBIND_SETUP", variant=variant, setup_s=perf_counter() - rebind_start,
-                 note="Persistent CUDA vectors; ctypes symbols cached. Includes initial GPU allocation; excluded from warm timings. Each rebound call includes two boundary deviceSynchronize operations.")
-
         def callback(ctx, out, b):
             with lock:
                 solver.solve_from_device_buffers(out=out, rhs=b, transpose=False)
                 if ksp.getConvergedReason() <= 0:
                     raise RuntimeError(f"{variant}: callback solve failed with PETSc reason {ksp.getConvergedReason()}.")
-
-        def rebound_callback(ctx, out, b):
-            with lock:
-                solver.solve_from_device_buffers_rebound(out=out, rhs=b, transpose=False)
-                if ksp.getConvergedReason() <= 0:
-                    raise RuntimeError(f"{variant}: rebound callback failed with PETSc reason {ksp.getConvergedReason()}.")
 
         for label, b in rhs.items():
             # These arrays/Vec views survive EVERY raw solve, unlike the
@@ -375,9 +351,6 @@ def diagnose_variant(matrix, csr, diag, rhs, native, reduction, norm, natural_fa
 
                 cb = jax.jit(buffer_callback(callback, jax.ShapeDtypeStruct(b.shape, b.dtype), vmap_method="sequential"))
                 functions = {"PETSc_raw": raw, "JetSci_callback": lambda: cb(b), "JAX_CSR": lambda: native(csr, b, diag)}
-                if use_rebinding:
-                    rebound_cb = jax.jit(buffer_callback(rebound_callback, jax.ShapeDtypeStruct(b.shape, b.dtype), vmap_method="sequential"))
-                    functions["JetSci_rebound_callback"] = lambda: rebound_cb(b)
                 first = {}
                 for name, fn in functions.items():
                     result, first[name] = timed(fn)
@@ -429,8 +402,6 @@ def diagnose_variant(matrix, csr, diag, rhs, native, reduction, norm, natural_fa
                      checks=checks, accepted=valid,
                      callback_minus_raw_s=medians["JetSci_callback"] - medians["PETSc_raw"],
                      jax_over_petsc=medians["JAX_CSR"] / medians["JetSci_callback"] if valid and mode == "clean" else None,
-                     jax_over_rebound=(medians["JAX_CSR"] / medians["JetSci_rebound_callback"]
-                                       if use_rebinding and valid and mode == "clean" else None),
                      note="Callback-minus-raw is observed path latency difference, not a precise decomposition into copies/wrappers.")
                 if not valid:
                     failures.append({"variant": variant, "rhs": label, "phase": "timing"})
@@ -444,9 +415,6 @@ def diagnose_variant(matrix, csr, diag, rhs, native, reduction, norm, natural_fa
                                  event=event_name, totals=info, solves=repeats)
                     if not events["KSPSolve"].getPerfInfo(stage.id).get("count", 0):
                         failures.append({"variant": variant, "rhs": label, "missing_event": "KSPSolve"})
-                if use_rebinding and mode == "clean":
-                    exercise_cuda_rebinding(solver, b, matrix, label, variant,
-                                            rtol, atol, check, emit, failures)
             finally:
                 x_vec.destroy()
                 b_vec.destroy()
@@ -532,57 +500,6 @@ def summarize_callback_samples(samples):
             for key in fields}
 
 
-def exercise_cuda_rebinding(solver, b, matrix, label, variant, rtol, atol, check, emit, failures):
-    """Untimed changing-buffer, transpose, cleanup and resize regression probes."""
-    baseline = cp.from_dlpack(b, copy=False)
-    base_host = cp.asnumpy(baseline)
-    inputs = [cp.empty_like(baseline), cp.empty_like(baseline)]
-    outputs = [cp.empty_like(baseline), cp.empty_like(baseline)]
-    rows = []
-    for transpose in (False, True):
-        for index, scale in enumerate((1.0, -0.5, 2.0, 0.0)):
-            rhs_cp, out_cp = inputs[index % 2], outputs[index % 2]
-            cp.multiply(baseline, scale, out=rhs_cp)
-            out_cp.fill(cp.nan)
-            solver.solve_from_device_buffers_rebound(out=out_cp, rhs=rhs_cp, transpose=transpose)
-            value = cp.asnumpy(out_cp)
-            target = scale * base_host
-            operator = matrix.T if transpose else matrix
-            residual = float(np.linalg.norm(operator @ value - target))
-            bound = max(atol, rtol * float(np.linalg.norm(target)))
-            detached = (solver._cuda_rebinder._owners is None and not solver._cuda_rebinder._rhs_placed
-                        and not solver._cuda_rebinder._out_placed)
-            unmodified_rhs = bool(np.array_equal(cp.asnumpy(rhs_cp), target))
-            accepted = bool(np.isfinite(value).all() and residual <= bound and detached and unmodified_rhs
-                            and solver.ksp.getConvergedReason() > 0)
-            rows.append({"transpose": transpose, "scale": scale, "accepted": accepted,
-                         "residual": residual if np.isfinite(residual) else None, "bound": bound,
-                         "detached": detached, "rhs_unmodified": unmodified_rhs})
-    # A Python exception (not a native PETSc error/MPI abort) must restore BOTH
-    # placements and leave this same solver usable on a subsequent call.
-    class ProbeError(RuntimeError):
-        pass
-
-    try:
-        with solver._cuda_rebinder.bind(inputs[0], outputs[0]):
-            raise ProbeError("intentional lease cleanup probe")
-    except ProbeError:
-        pass
-    solver.solve_from_device_buffers_rebound(out=outputs[0], rhs=baseline)
-    recovered = check(outputs[0], label)["accepted"]
-    n = b.size
-    solver.prepare_cuda_rebinding(n + 1)
-    solver.prepare_cuda_rebinding(n)
-    solver.solve_from_device_buffers_rebound(out=outputs[0], rhs=baseline)
-    resized = check(outputs[0], label)["accepted"]
-    accepted = all(row["accepted"] for row in rows) and recovered and resized
-    emit("REBIND_PROBES", variant=variant, rhs=label, accepted=accepted, checks=rows,
-         exception_recovered=recovered, resize_recovered=resized,
-         note="Untimed. Alternating input/output GPU allocations with changing RHS values, zero RHS, transpose and cleanup/resize probes.")
-    if not accepted:
-        failures.append({"variant": variant, "rhs": label, "phase": "rebinding_regression_probes"})
-
-
 def profile_callback_stages(solver, b, label, variant, lock, repeats, warmups, check, emit, failures):
     """Instrumented real-method envelope and test-side mirror; no PETSc logging.
 
@@ -665,26 +582,6 @@ def profile_callback_stages(solver, b, label, variant, lock, repeats, warmups, c
         "real_method_envelope": jax.jit(buffer_callback(real_callback, shape, vmap_method="sequential")),
         "instrumented_mirror": jax.jit(buffer_callback(mirror_callback, shape, vmap_method="sequential")),
     }
-    if solver._cuda_rebinder is not None:
-        records["rebound_method_envelope"] = []
-
-        def rebound_callback(ctx, out, rhs):
-            entered = perf_counter()
-            with lock:
-                acquired = perf_counter()
-                solver.solve_from_device_buffers_rebound(out=out, rhs=rhs, transpose=False)
-                method_done = perf_counter()
-                reason = int(ksp.getConvergedReason())
-                checked = perf_counter()
-                if reason <= 0:
-                    raise RuntimeError(f"{variant}: profiled rebound method failed with reason {reason}.")
-            exited = perf_counter()
-            records["rebound_method_envelope"].append({
-                "lock_wait_s": acquired - entered, "jetsci_method_s": method_done - acquired,
-                "reason_check_s": checked - method_done, "lock_release_s": exited - checked,
-                "callback_total_s": exited - entered})
-
-        callbacks["rebound_method_envelope"] = jax.jit(buffer_callback(rebound_callback, shape, vmap_method="sequential"))
     # Warm the SAME instrumented functions; discard their initial samples.
     first, checks = {}, {name: [] for name in callbacks}
     for name, fn in callbacks.items():

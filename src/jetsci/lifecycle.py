@@ -82,6 +82,15 @@ def build_linear_solver_with_reuse(
                 apply_preconditioner_side(solver.ksp, options.linear_preconditioner_side)
                 apply_norm_type(solver.ksp, options.linear_norm_type)
             solver.options = options
+        if options.linear_solver_type.is_petsc:
+            from .petsc_ksp.options import apply_preconditioner_side, apply_norm_type
+            if (solver.options.linear_preconditioner_side != options.linear_preconditioner_side
+                    or solver.options.linear_norm_type != options.linear_norm_type):
+                from petsc4py import PETSc
+                solver.ksp.setNormType(PETSc.KSP.NormType.DEFAULT)
+                apply_preconditioner_side(solver.ksp, options.linear_preconditioner_side)
+                apply_norm_type(solver.ksp, options.linear_norm_type)
+            solver.options = options
         solver.update_operator(A)
         return solver, options
 

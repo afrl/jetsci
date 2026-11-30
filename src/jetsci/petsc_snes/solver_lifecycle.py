@@ -12,6 +12,7 @@ from ..options import *
 from ..conversions import *
 from .solver import *
 from ..petsc_ksp.options import apply_preconditioner_side, apply_norm_type
+from ..petsc_ksp.options import apply_preconditioner_side, apply_norm_type
 
 
 from petsc4py import PETSc
@@ -322,6 +323,10 @@ def destroy_petsc_solver(solver_key: int):
     solver = __solver_dict.pop(solver_key, None)
     if solver is None:
         return None
+    if hasattr(solver[0], "_derivative_contexts"):
+        from .differentiable_snes import clear_derivative_contexts, unregister_primitive_context
+        clear_derivative_contexts(solver[0])
+        unregister_primitive_context(solver_key)
     if hasattr(solver[0], "_derivative_contexts"):
         from .differentiable_snes import clear_derivative_contexts, unregister_primitive_context
         clear_derivative_contexts(solver[0])

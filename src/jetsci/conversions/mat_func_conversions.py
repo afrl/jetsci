@@ -126,6 +126,9 @@ def __assign_petsc_mat_from_coo_data(
             # COOData accepts tuple OR array shape metadata. Native setup is
             # outside JAX tracing; normalize here without requiring .tolist().
             mat.setSizes(tuple(int(dimension) for dimension in data.shape))
+            # COOData accepts tuple OR array shape metadata. Native setup is
+            # outside JAX tracing; normalize here without requiring .tolist().
+            mat.setSizes(tuple(int(dimension) for dimension in data.shape))
             if mat_type is not None:
                 mat.setType(mat_type)
             mat.setPreallocationCOO(data.rows, data.cols)
