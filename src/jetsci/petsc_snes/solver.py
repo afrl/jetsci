@@ -624,8 +624,7 @@ class PETScNonlinearSolver:
         *,
         transpose: bool = False,
         x0=None,
-        timing_stats: dict | None = None,
-        timing_stats: dict | None = None,
+        timing_stats: dict | None = None
     ) -> None:
         """Solve the current SNES KSP directly into a JAX GPU output buffer.
 
