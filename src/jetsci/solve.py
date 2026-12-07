@@ -183,15 +183,21 @@ def differentiable_linear_solve(
                     _, vjp_fn = jax.vjp(A_val, dummy)
                     return vjp_fn(v)[0]
         elif isinstance(A_val, COOData) or (hasattr(A_val, "rows") and hasattr(A_val, "cols") and hasattr(A_val, "vals")):
+            # custom_linear_solve solves a square system. The RHS array shape
+            # is static under tracing; COO shape VALUES may be JAX tracers.
+            # Do not int() an array-valued metadata entry inside the matvec.
+            # custom_linear_solve solves a square system. The RHS array shape
+            # is static under tracing; COO shape VALUES may be JAX tracers.
+            # Do not int() an array-valued metadata entry inside the matvec.
             if not transpose:
-                A_matvec = lambda v: jnp.zeros(int(A_val.shape[0]), dtype=v.dtype).at[A_val.rows].add(A_val.vals * v[A_val.cols])
+                A_matvec = lambda v: jnp.zeros(b_val.shape, dtype=v.dtype).at[A_val.rows].add(A_val.vals * v[A_val.cols])
             else:
-                A_matvec = lambda v: jnp.zeros(int(A_val.shape[1]), dtype=v.dtype).at[A_val.cols].add(A_val.vals * v[A_val.rows])
+                A_matvec = lambda v: jnp.zeros(b_val.shape, dtype=v.dtype).at[A_val.cols].add(A_val.vals * v[A_val.rows])
         elif isinstance(A_val, jsparse.COO):
             if not transpose:
-                A_matvec = lambda v: jnp.zeros(int(A_val.shape[0]), dtype=v.dtype).at[A_val.row].add(A_val.data * v[A_val.col])
+                A_matvec = lambda v: jnp.zeros(b_val.shape, dtype=v.dtype).at[A_val.row].add(A_val.data * v[A_val.col])
             else:
-                A_matvec = lambda v: jnp.zeros(int(A_val.shape[1]), dtype=v.dtype).at[A_val.col].add(A_val.data * v[A_val.row])
+                A_matvec = lambda v: jnp.zeros(b_val.shape, dtype=v.dtype).at[A_val.col].add(A_val.data * v[A_val.row])
         else:
             A_dense = jnp.asarray(A_val)
             if not transpose:
@@ -264,11 +270,16 @@ def differentiable_solve(
     """
     x_0 = jnp.asarray(x_0)
 
-    # The PETSc SNES companion primitive owns the same live SNES/KSP pair as
-    # the public solver, but keeps its linear applications on the device via
-    # ``buffer_callback``.  In particular, a rank-2 RHS is forwarded as a
-    # PETSc dense matrix to ``KSP.matSolve`` instead of being expanded into a
-    # sequence of host-staged ``pure_callback`` calls.
+    # The PETSc SNES primitive uses device buffer callbacks and an implicit
+    # custom_linear_solve JVP. Reverse solves reconstruct the operator at the
+    # explicit saved primals, since a reused SNES may have advanced in time.
+    # Public batching is correctness-first and sequential; the separate
+    # direct block hook remains available for multi-RHS experiments.
+    # The PETSc SNES primitive uses device buffer callbacks and an implicit
+    # custom_linear_solve JVP. Reverse solves reconstruct the operator at the
+    # explicit saved primals, since a reused SNES may have advanced in time.
+    # Public batching is correctness-first and sequential; the separate
+    # direct block hook remains available for multi-RHS experiments.
     #
     # Its current primitive boundary is ``solve(phi, x0)`` (one array
     # parameter), whereas the public API permits arbitrary ``*args``.  Route
@@ -292,12 +303,34 @@ def differentiable_solve(
             if J_x is None
             else jax.tree_util.Partial(J_x, phi_stopped)
         )
-        _, updated_options = build_solver_with_reuse(
-            solver_options,
-            R_primal,
-            J_primal,
-            x_0,
-        )
+        # Do not store traced parameters in the persistent PETSc callbacks.
+        # Runtime primitive execution refreshes callbacks using concrete data.
+        if isinstance(phi, jax.core.Tracer) or isinstance(x_0, jax.core.Tracer):
+            if solver_options.solver_key is None:
+                raise ValueError(
+                    "A traced PETSc solve requires a prebuilt solver_key. "
+                    "Call differentiable_solve once eagerly and retain its "
+                    "returned options before applying jit, grad, or vmap."
+                )
+            updated_options = solver_options
+        else:
+            _, updated_options = build_solver_with_reuse(
+                solver_options, R_primal, J_primal, x_0,
+            )
+        # Do not store traced parameters in the persistent PETSc callbacks.
+        # Runtime primitive execution refreshes callbacks using concrete data.
+        if isinstance(phi, jax.core.Tracer) or isinstance(x_0, jax.core.Tracer):
+            if solver_options.solver_key is None:
+                raise ValueError(
+                    "A traced PETSc solve requires a prebuilt solver_key. "
+                    "Call differentiable_solve once eagerly and retain its "
+                    "returned options before applying jit, grad, or vmap."
+                )
+            updated_options = solver_options
+        else:
+            _, updated_options = build_solver_with_reuse(
+                solver_options, R_primal, J_primal, x_0,
+            )
         if updated_options.solver_key is None:
             raise RuntimeError(
                 "PETSc differentiable_solve did not receive a solver_key "

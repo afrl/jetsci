@@ -22,7 +22,8 @@ from ..petsc_ksp.linear_methods import (
     init_ksp,
     update_matrix_values,
 )
-from ..petsc_ksp.options import PETScMethodOptions
+from ..petsc_ksp.options import PETScMethodOptions, apply_preconditioner_side, apply_norm_type
+from ..petsc_ksp.options import PETScMethodOptions, apply_preconditioner_side, apply_norm_type
 
 
 _PETSC_KSP_NAMES = {
@@ -38,6 +39,8 @@ _PETSC_PC_NAMES = {
     PreconditionerType.PETSC_NONE: "none",
     PreconditionerType.PETSC_JACOBI: "jacobi",
     PreconditionerType.PETSC_ILU: "ilu",
+    PreconditionerType.PETSC_ICC: "icc",
+    PreconditionerType.PETSC_AMG: "gamg",
 }
 
 
@@ -107,6 +110,8 @@ def _setup_petsc_linear_solver(
     ksp = PETSc.KSP().create(comm=PETSc.COMM_WORLD)
     ksp.setOperators(matrix, matrix)
     ksp.setType(_PETSC_KSP_NAMES.get(options.linear_solver_type, "cg"))
+    apply_preconditioner_side(ksp, options.linear_preconditioner_side)
+    apply_norm_type(ksp, options.linear_norm_type)
     ksp.setTolerances(
         rtol=options.linear_relative_tol,
         atol=options.linear_absolute_tol,
@@ -114,6 +119,7 @@ def _setup_petsc_linear_solver(
     )
     pc = ksp.getPC()
     pc.setType(_PETSC_PC_NAMES.get(options.linear_preconditioner_type, "none"))
+    #pc.setFactorLevels(2)
     ksp.setUp()
 
     solver.matrix_data = matrix
@@ -618,6 +624,7 @@ class PETScNonlinearSolver:
         *,
         transpose: bool = False,
         x0=None,
+        timing_stats: dict | None = None
     ) -> None:
         """Solve the current SNES KSP directly into a JAX GPU output buffer.
 
@@ -625,27 +632,113 @@ class PETScNonlinearSolver:
         use from JAX's ``buffer_callback``.  PETSc Vec wrappers are temporary,
         but their data pointers alias the JAX callback buffers, so no host
         transfer or PETSc-owned RHS/output allocation is involved.
+
+        Optional timing_stats receives scalar, GPU-synchronized stage timings.
+        Synchronization deliberately perturbs execution: use only for profiling.
+        The synchronization-wait and host-call fields are nested diagnostics,
+        not additional costs to add to the exclusive stage timings.
+
+        Optional timing_stats receives scalar, GPU-synchronized stage timings.
+        Synchronization deliberately perturbs execution: use only for profiling.
+        The synchronization-wait and host-call fields are nested diagnostics,
+        not additional costs to add to the exclusive stage timings.
         """
         import cupy as cp
 
+        profile = timing_stats is not None
+        if profile:
+            from time import perf_counter
+
+            timing_stats.clear()
+            sync_wait = 0.0
+
+            def stamp():
+                nonlocal sync_wait
+                before = perf_counter()
+                cp.cuda.runtime.deviceSynchronize()
+                after = perf_counter()
+                sync_wait += after - before
+                return after
+
+            started = stamp()
+            sync_wait = 0.0
+        profile = timing_stats is not None
+        if profile:
+            from time import perf_counter
+
+            timing_stats.clear()
+            sync_wait = 0.0
+
+            def stamp():
+                nonlocal sync_wait
+                before = perf_counter()
+                cp.cuda.runtime.deviceSynchronize()
+                after = perf_counter()
+                sync_wait += after - before
+                return after
+
+            started = stamp()
+            sync_wait = 0.0
         rhs_cupy = cp.from_dlpack(rhs, copy=False)
         out_cupy = cp.asarray(out)
+        if profile:
+            viewed = stamp()
+            timing_stats["buffer_views_s"] = viewed - started
+        if profile:
+            viewed = stamp()
+            timing_stats["buffer_views_s"] = viewed - started
         rhs_vec = PETSc.Vec().createWithDLPack(rhs_cupy, size=rhs_cupy.size)
         out_vec = PETSc.Vec().createWithDLPack(out_cupy, size=out_cupy.size)
         ksp = self.snes.getKSP()
         try:
+            if profile:
+                wrapped = stamp()
+                timing_stats["vec_create_s"] = wrapped - viewed
+            if profile:
+                wrapped = stamp()
+                timing_stats["vec_create_s"] = wrapped - viewed
             if x0 is None:
                 ksp.setInitialGuessNonzero(False)
             else:
                 out_cupy[...] = cp.from_dlpack(x0, copy=False)
                 ksp.setInitialGuessNonzero(True)
+            if profile:
+                configured = stamp()
+                timing_stats["initial_guess_s"] = configured - wrapped
+                host_start = perf_counter()
+            if profile:
+                configured = stamp()
+                timing_stats["initial_guess_s"] = configured - wrapped
+                host_start = perf_counter()
             if transpose:
                 ksp.solveTranspose(rhs_vec, out_vec)
             else:
                 ksp.solve(rhs_vec, out_vec)
+            if profile:
+                host_finished = perf_counter()
+                solved = stamp()
+                timing_stats["petsc_ksp_solve_s"] = solved - configured
+                timing_stats["ksp_host_call_s"] = host_finished - host_start
+                timing_stats["ksp_completion_wait_s"] = solved - host_finished
+            if profile:
+                host_finished = perf_counter()
+                solved = stamp()
+                timing_stats["petsc_ksp_solve_s"] = solved - configured
+                timing_stats["ksp_host_call_s"] = host_finished - host_start
+                timing_stats["ksp_completion_wait_s"] = solved - host_finished
         finally:
             out_vec.destroy()
             rhs_vec.destroy()
+        if profile:
+            finished = stamp()
+            timing_stats["vec_destroy_s"] = finished - solved
+            timing_stats["total_s"] = finished - started
+            timing_stats["diagnostic_sync_wait_s"] = sync_wait
+        if profile:
+            finished = stamp()
+            timing_stats["vec_destroy_s"] = finished - solved
+            timing_stats["total_s"] = finished - started
+            timing_stats["diagnostic_sync_wait_s"] = sync_wait
 
     def cleanup_work_vectors(self):
         """Destroy residual/Jacobian objects that depend on vector size."""

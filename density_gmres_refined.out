@@ -1,0 +1,128 @@
+nohup: ignoring input
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+F
+=================================== FAILURES ===================================
+__ test_density_linear_solve_and_jvp[sparse_matrix_coo_sparcityScaling_5.csv] __
+
+filename = 'sparse_matrix_coo_sparcityScaling_5.csv'
+
+    @pytest.mark.parametrize("filename", matrix_files())
+    def test_density_linear_solve_and_jvp(filename):
+        if PETSc.COMM_WORLD.getSize() != 1:
+            pytest.skip("One CUDA device/MPI rank only; launch without mpiexec.")
+        if os.environ.get("JETSCI_DENSITY_WORKER") != "1":
+            if os.environ.get("PETSC_OPTIONS", "").strip():
+                raise ValueError("Unset PETSC_OPTIONS; this benchmark requires controlled, uninstrumented CG/GMRES settings.")
+            env = os.environ.copy()
+            env.update(JETSCI_DENSITY_WORKER="1", JETSCI_DENSITY_FILES=filename)
+            child = subprocess.run([sys.executable, "-m", "pytest", "-s", "-q", str(Path(__file__).resolve())],
+                                   env=env, cwd=Path(__file__).resolve().parents[1], check=False)
+            assert child.returncode == 0, f"Density worker failed for {filename}, exit={child.returncode}; see preceding output. No fallback applied."
+            return
+>       run_matrix(filename)
+
+tests/test_sparse_matrix_density_jvp_benchmark.py:121: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+filename = 'sparse_matrix_coo_sparcityScaling_5.csv'
+
+    def run_matrix(filename):
+        if not any(d.platform == "gpu" for d in jax.devices()):
+            pytest.skip("Requires CUDA JAX and CUDA-enabled PETSc; no CPU fallback.")
+        rtol = float(os.environ.get("JETSCI_DENSITY_RTOL", "1e-8"))
+        atol = float(os.environ.get("JETSCI_DENSITY_ATOL", "1e-12"))
+        check_rtol = float(os.environ.get("JETSCI_DENSITY_CHECK_RTOL", "1e-5"))
+        maxiter = int(os.environ.get("JETSCI_DENSITY_MAXITER", "10000"))
+        method = os.environ.get("JETSCI_DENSITY_METHOD", "cg").lower()
+        pc = os.environ.get("JETSCI_DENSITY_PC", "jacobi" if method == "cg" else "none").lower()
+        if method not in ("cg", "gmres") or pc not in ("none", "jacobi"):
+            raise ValueError("Set JETSCI_DENSITY_METHOD=cg|gmres and JETSCI_DENSITY_PC=none|jacobi; no algorithm/preconditioner fallback.")
+        restart_requested = int(os.environ.get("JETSCI_DENSITY_RESTART", "500"))
+        gmres_solve_method = os.environ.get("JETSCI_DENSITY_GMRES_SOLVE_METHOD", "incremental")
+        refinement = os.environ.get("JETSCI_DENSITY_PETSC_GMRES_REFINEMENT", "default").lower()
+        if refinement not in ("default", "never", "ifneeded", "always"):
+            raise ValueError("Set JETSCI_DENSITY_PETSC_GMRES_REFINEMENT=default|never|ifneeded|always; no automatic numerical fallback is performed.")
+        if method != "gmres" and refinement != "default":
+            raise ValueError("PETSc GMRES refinement requires JETSCI_DENSITY_METHOD=gmres; remove the refinement option for CG.")
+        if restart_requested < 1 or gmres_solve_method not in ("incremental", "batched"):
+            raise ValueError("Require JETSCI_DENSITY_RESTART>=1 and JETSCI_DENSITY_GMRES_SOLVE_METHOD=incremental|batched.")
+        repeats = int(os.environ.get("JETSCI_DENSITY_REPEATS", "7"))
+        warmups = int(os.environ.get("JETSCI_DENSITY_WARMUPS", "3"))
+        if not (np.isfinite([rtol, atol, check_rtol]).all() and rtol > 0 and atol >= 0 and check_rtol > 0
+                and min(maxiter, repeats, warmups) >= 1):
+            raise ValueError("Require finite RTOL>0, ATOL>=0, CHECK_RTOL>0 and MAXITER/REPEATS/WARMUPS>=1.")
+        original, matrix, shift_option, shift, symmetry_error, lower_bound = load_density_matrix(filename, method=method)
+        n = matrix.shape[0]
+        restart = min(n, restart_requested)
+        cycles = math.ceil(maxiter / restart)
+        iteration_budget = cycles * restart if method == "gmres" else maxiter
+        diagonal = matrix.diagonal()
+        if pc == "jacobi" and np.any(diagonal == 0):
+>           raise ValueError(f"{filename}: Jacobi requires nonzero diagonal entries. Select JETSCI_DENSITY_PC=none or explicitly request a shift; no replacement diagonal is inserted.")
+E           ValueError: sparse_matrix_coo_sparcityScaling_5.csv: Jacobi requires nonzero diagonal entries. Select JETSCI_DENSITY_PC=none or explicitly request a shift; no replacement diagonal is inserted.
+
+tests/test_sparse_matrix_density_jvp_benchmark.py:201: ValueError
+=============================== warnings summary ===============================
+../../venvs/mpi-gpu/lib/python3.12/site-packages/jaxopt/__init__.py:59
+  /home/alberto/venvs/mpi-gpu/lib/python3.12/site-packages/jaxopt/__init__.py:59: DeprecationWarning: JAXopt is no longer maintained. See https://docs.jax.dev/en/latest/ for alternatives.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_sparse_matrix_density_jvp_benchmark.py::test_density_linear_solve_and_jvp[sparse_matrix_coo_sparcityScaling_5.csv]
+1 failed, 1 warning in 1.73s
+[1792617697.503332] [alberto-office-desktop:523047:0]     ucp_context.c:2504 UCX  INFO  Version 1.21.0 (loaded from /home/alberto/ucx-cuda/lib/libucp.so.0)
+[1792617698.272575] [alberto-office-desktop:523047:0]          parser.c:2390 UCX  WARN  unused environment variable: UCX_HOME
+[1792617698.272575] [alberto-office-desktop:523047:0]          parser.c:2390 UCX  WARN  (set UCX_WARN_UNUSED_ENV_VARS=n to suppress this warning)
+[1792617698.272578] [alberto-office-desktop:523047:0]          parser.c:2399 UCX  INFO  UCX_* env variables: UCX_MEMTYPE_CACHE=n UCX_TLS=cuda,sm,self UCX_LOG_LEVEL=info
+[1792617698.277292] [alberto-office-desktop:523047:0]     ucp_context.c:2504 UCX  INFO  Version 1.21.0 (loaded from /home/alberto/ucx-cuda/lib/libucp.so.0)
+[1792617699.035440] [alberto-office-desktop:523047:0]           async.c:714  UCX  DIAG  async handler table is not empty during exit (contains 1 elems)
+[1792617699.035446] [alberto-office-desktop:523047:0]          thread.c:433  UCX  DIAG  async thread still running (use count 1)
+[1792617699.035447] [alberto-office-desktop:523047:0]          thread.c:433  UCX  DIAG  async thread still running (use count 1)
+F
+=================================== FAILURES ===================================
+__ test_density_linear_solve_and_jvp[sparse_matrix_coo_sparcityScaling_5.csv] __
+
+filename = 'sparse_matrix_coo_sparcityScaling_5.csv'
+
+    @pytest.mark.parametrize("filename", matrix_files())
+    def test_density_linear_solve_and_jvp(filename):
+        if PETSc.COMM_WORLD.getSize() != 1:
+            pytest.skip("One CUDA device/MPI rank only; launch without mpiexec.")
+        if os.environ.get("JETSCI_DENSITY_WORKER") != "1":
+            if os.environ.get("PETSC_OPTIONS", "").strip():
+                raise ValueError("Unset PETSC_OPTIONS; this benchmark requires controlled, uninstrumented CG/GMRES settings.")
+            env = os.environ.copy()
+            env.update(JETSCI_DENSITY_WORKER="1", JETSCI_DENSITY_FILES=filename)
+            child = subprocess.run([sys.executable, "-m", "pytest", "-s", "-q", str(Path(__file__).resolve())],
+                                   env=env, cwd=Path(__file__).resolve().parents[1], check=False)
+>           assert child.returncode == 0, f"Density worker failed for {filename}, exit={child.returncode}; see preceding output. No fallback applied."
+E           AssertionError: Density worker failed for sparse_matrix_coo_sparcityScaling_5.csv, exit=1; see preceding output. No fallback applied.
+E           assert 1 == 0
+E            +  where 1 = CompletedProcess(args=['/home/alberto/venvs/mpi-gpu/bin/python', '-m', 'pytest', '-s', '-q', '/home/alberto/Projects/JetSCI/tests/test_sparse_matrix_density_jvp_benchmark.py'], returncode=1).returncode
+
+tests/test_sparse_matrix_density_jvp_benchmark.py:119: AssertionError
+=============================== warnings summary ===============================
+../../venvs/mpi-gpu/lib/python3.12/site-packages/jaxopt/__init__.py:59
+  /home/alberto/venvs/mpi-gpu/lib/python3.12/site-packages/jaxopt/__init__.py:59: DeprecationWarning: JAXopt is no longer maintained. See https://docs.jax.dev/en/latest/ for alternatives.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_sparse_matrix_density_jvp_benchmark.py::test_density_linear_solve_and_jvp[sparse_matrix_coo_sparcityScaling_5.csv]
+1 failed, 1 warning in 4.78s
+[1792617694.945455] [alberto-office-desktop:522933:0]     ucp_context.c:2504 UCX  INFO  Version 1.21.0 (loaded from /home/alberto/ucx-cuda/lib/libucp.so.0)
+[1792617695.714775] [alberto-office-desktop:522933:0]          parser.c:2390 UCX  WARN  unused environment variable: UCX_HOME
+[1792617695.714775] [alberto-office-desktop:522933:0]          parser.c:2390 UCX  WARN  (set UCX_WARN_UNUSED_ENV_VARS=n to suppress this warning)
+[1792617695.714778] [alberto-office-desktop:522933:0]          parser.c:2399 UCX  INFO  UCX_* env variables: UCX_MEMTYPE_CACHE=n UCX_TLS=cuda,sm,self UCX_LOG_LEVEL=info
+[1792617695.719580] [alberto-office-desktop:522933:0]     ucp_context.c:2504 UCX  INFO  Version 1.21.0 (loaded from /home/alberto/ucx-cuda/lib/libucp.so.0)
+[1792617699.457448] [alberto-office-desktop:522933:0]           async.c:714  UCX  DIAG  async handler table is not empty during exit (contains 1 elems)
+[1792617699.457452] [alberto-office-desktop:522933:0]          thread.c:433  UCX  DIAG  async thread still running (use count 1)
+[1792617699.457454] [alberto-office-desktop:522933:0]          thread.c:433  UCX  DIAG  async thread still running (use count 1)

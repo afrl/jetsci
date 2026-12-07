@@ -1,0 +1,88 @@
+nohup: ignoring input
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+DENSITY_KSP_VIEW file=sparse_matrix_coo_500.csv; requested_orthogonalization=modified; requested_refinement=default
+[1792622079.409552] [alberto-office-desktop:531654:0]     ucp_context.c:2504 UCX  INFO  Version 1.21.0 (loaded from /home/alberto/ucx-cuda/lib/libucp.so.0)
+[1792622080.178643] [alberto-office-desktop:531654:0]          parser.c:2390 UCX  WARN  unused environment variable: UCX_HOME
+[1792622080.178643] [alberto-office-desktop:531654:0]          parser.c:2390 UCX  WARN  (set UCX_WARN_UNUSED_ENV_VARS=n to suppress this warning)
+[1792622080.178645] [alberto-office-desktop:531654:0]          parser.c:2399 UCX  INFO  UCX_* env variables: UCX_MEMTYPE_CACHE=n UCX_TLS=cuda,sm,self UCX_LOG_LEVEL=info
+[1792622080.183152] [alberto-office-desktop:531654:0]     ucp_context.c:2504 UCX  INFO  Version 1.21.0 (loaded from /home/alberto/ucx-cuda/lib/libucp.so.0)
+KSP Object: 1 MPI process
+  type: gmres
+    restart=500, using Modified Gram-Schmidt Orthogonalization
+    happy breakdown tolerance 1e-30
+  maximum iterations=10000, initial guess is zero
+  tolerances: relative=1e-08, absolute=1e-12, divergence=10000.
+  left preconditioning
+  using PRECONDITIONED norm type for convergence test
+PC Object: 1 MPI process
+  type: none
+  linear system matrix = precond matrix:
+  Mat Object: 1 MPI process
+    type: seqaijcusparse
+    rows=500, cols=500
+    total: nonzeros=23822, allocated nonzeros=23822
+    total number of mallocs used during MatSetValues calls=0
+      not using I-node routines
+DENSITY_CONFIG {"kind": "CONFIG", "file": "sparse_matrix_coo_500.csv", "n": 500, "filename_label": null, "original_nnz": 23822, "original_density_percent": 9.5288, "nnz": 23822, "density_percent": 9.5288, "shift_option": "0", "diagonal_shift": 0.0, "spd_gershgorin_lower_bound": -59.495286138135, "spd_certified": false, "symmetry_error": 0.0, "method": "gmres", "pc": "none", "norm": "preconditioned", "rtol": 1e-08, "atol": 1e-12, "maxiter": 10000, "petsc_setup_s": 0.10088460904080421, "effective_max_inner_iterations": 10000, "restart": 500, "jax_gmres_cycles": 20, "jax_gmres_solve_method": "incremental", "petsc_gmres_refinement": "default", "petsc_gmres_orthogonalization": "modified", "jax_version": "0.10.1", "petsc_version": {"major": 3, "minor": 24, "subminor": 5, "release": true, "date": "Feb 28, 2026", "authorinfo": ["The PETSc Team", "petsc-maint@mcs.anl.gov", "https://petsc.org/"]}, "jetsci_path": "/home/alberto/Projects/JetSCI/src/jetsci/__init__.py", "devices": ["cuda:0"], "gpu_name": "b'NVIDIA GeForce RTX 4080'", "cuda_runtime": 13020, "repeats": 2, "warmups": 1, "path": "prepared JetSCI device-buffer KSP; RHS-parameter AD; fixed matrix; no pure_callback", "note": "Auto shift changes conditioning across densities; record iterations and shift when interpreting scaling."}
+DENSITY_PROGRESS {"kind": "PROGRESS", "file": "sparse_matrix_coo_500.csv", "phase": "primal", "backend": "PETSc", "stage": "first_call"}
+DENSITY_PROGRESS {"kind": "PROGRESS", "file": "sparse_matrix_coo_500.csv", "phase": "primal", "backend": "PETSc", "stage": "warmup", "index": 1, "total": 1}
+DENSITY_PROGRESS {"kind": "PROGRESS", "file": "sparse_matrix_coo_500.csv", "phase": "primal", "backend": "JAX_CSR", "stage": "first_call"}
+DENSITY_PROGRESS {"kind": "PROGRESS", "file": "sparse_matrix_coo_500.csv", "phase": "primal", "backend": "JAX_CSR", "stage": "warmup", "index": 1, "total": 1}
+DENSITY_PROGRESS {"kind": "PROGRESS", "file": "sparse_matrix_coo_500.csv", "phase": "primal", "backend": "PETSc", "stage": "sample", "index": 1, "total": 2}
+DENSITY_PROGRESS {"kind": "PROGRESS", "file": "sparse_matrix_coo_500.csv", "phase": "primal", "backend": "JAX_CSR", "stage": "sample", "index": 1, "total": 2}
+DENSITY_PROGRESS {"kind": "PROGRESS", "file": "sparse_matrix_coo_500.csv", "phase": "primal", "backend": "JAX_CSR", "stage": "sample", "index": 2, "total": 2}
+DENSITY_PROGRESS {"kind": "PROGRESS", "file": "sparse_matrix_coo_500.csv", "phase": "primal", "backend": "PETSc", "stage": "sample", "index": 2, "total": 2}
+DENSITY_TIMING {"kind": "TIMING", "file": "sparse_matrix_coo_500.csv", "phase": "primal", "first_s": {"PETSc": 14.61817632499151, "JAX_CSR": 15.247192812035792}, "samples_s": {"PETSc": [14.641168569098227, 14.54953216703143], "JAX_CSR": [14.95297114807181, 14.879781806026585]}, "median_s": {"PETSc": 14.595350368064828, "JAX_CSR": 14.916376477049198}, "checks": {"PETSc": [[{"accepted": true, "residual": 3.7778418861732893e-13, "bound": 1.6680335524115306e-06, "relative_solution_error": 1.0413245614886445e-14}], [{"accepted": true, "residual": 3.7778418861732893e-13, "bound": 1.6680335524115306e-06, "relative_solution_error": 1.0413245614886445e-14}], [{"accepted": true, "residual": 3.7778418861732893e-13, "bound": 1.6680335524115306e-06, "relative_solution_error": 1.0413245614886445e-14}]], "JAX_CSR": [[{"accepted": true, "residual": 1.8761896871281385e-13, "bound": 1.6680335524115306e-06, "relative_solution_error": 8.736343813823036e-15}], [{"accepted": true, "residual": 1.8761896871281385e-13, "bound": 1.6680335524115306e-06, "relative_solution_error": 8.736343813823036e-15}], [{"accepted": true, "residual": 1.8761896871281385e-13, "bound": 1.6680335524115306e-06, "relative_solution_error": 8.736343813823036e-15}]]}, "accepted": true, "petsc_jax_relative_differences": [9.224076371906808e-15], "petsc_last_iterations": 500, "jax_over_petsc": 1.0219950943888807}
+DENSITY_PROGRESS {"kind": "PROGRESS", "file": "sparse_matrix_coo_500.csv", "phase": "solve_plus_jvp", "backend": "PETSc", "stage": "first_call"}
+DENSITY_PROGRESS {"kind": "PROGRESS", "file": "sparse_matrix_coo_500.csv", "phase": "solve_plus_jvp", "backend": "PETSc", "stage": "warmup", "index": 1, "total": 1}
+DENSITY_PROGRESS {"kind": "PROGRESS", "file": "sparse_matrix_coo_500.csv", "phase": "solve_plus_jvp", "backend": "JAX_CSR", "stage": "first_call"}
+DENSITY_PROGRESS {"kind": "PROGRESS", "file": "sparse_matrix_coo_500.csv", "phase": "solve_plus_jvp", "backend": "JAX_CSR", "stage": "warmup", "index": 1, "total": 1}
+DENSITY_PROGRESS {"kind": "PROGRESS", "file": "sparse_matrix_coo_500.csv", "phase": "solve_plus_jvp", "backend": "PETSc", "stage": "sample", "index": 1, "total": 2}
+DENSITY_PROGRESS {"kind": "PROGRESS", "file": "sparse_matrix_coo_500.csv", "phase": "solve_plus_jvp", "backend": "JAX_CSR", "stage": "sample", "index": 1, "total": 2}
+DENSITY_PROGRESS {"kind": "PROGRESS", "file": "sparse_matrix_coo_500.csv", "phase": "solve_plus_jvp", "backend": "JAX_CSR", "stage": "sample", "index": 2, "total": 2}
+DENSITY_PROGRESS {"kind": "PROGRESS", "file": "sparse_matrix_coo_500.csv", "phase": "solve_plus_jvp", "backend": "PETSc", "stage": "sample", "index": 2, "total": 2}
+DENSITY_TIMING {"kind": "TIMING", "file": "sparse_matrix_coo_500.csv", "phase": "solve_plus_jvp", "first_s": {"PETSc": 29.13467149506323, "JAX_CSR": 30.1275029189419}, "samples_s": {"PETSc": [29.10860857006628, 28.92537352105137], "JAX_CSR": [29.714659502962604, 29.572299949009903]}, "median_s": {"PETSc": 29.016991045558825, "JAX_CSR": 29.643479725986253}, "checks": {"PETSc": [[{"accepted": true, "residual": 3.7778418861732893e-13, "bound": 1.6680335524115306e-06, "relative_solution_error": 1.0413245614886445e-14}, {"accepted": true, "residual": 3.1379789353910846e-13, "bound": 7.217565810877318e-07, "relative_solution_error": 1.4292990660847072e-14}], [{"accepted": true, "residual": 3.7778418861732893e-13, "bound": 1.6680335524115306e-06, "relative_solution_error": 1.0413245614886445e-14}, {"accepted": true, "residual": 3.1379789353910846e-13, "bound": 7.217565810877318e-07, "relative_solution_error": 1.4292990660847072e-14}], [{"accepted": true, "residual": 3.7778418861732893e-13, "bound": 1.6680335524115306e-06, "relative_solution_error": 1.0413245614886445e-14}, {"accepted": true, "residual": 3.1379789353910846e-13, "bound": 7.217565810877318e-07, "relative_solution_error": 1.4292990660847072e-14}]], "JAX_CSR": [[{"accepted": true, "residual": 1.8761896871281385e-13, "bound": 1.6680335524115306e-06, "relative_solution_error": 8.736343813823036e-15}, {"accepted": true, "residual": 6.231258702382178e-14, "bound": 7.217565810877318e-07, "relative_solution_error": 7.347465493942137e-15}], [{"accepted": true, "residual": 1.8761896871281385e-13, "bound": 1.6680335524115306e-06, "relative_solution_error": 8.736343813823036e-15}, {"accepted": true, "residual": 6.231258702382178e-14, "bound": 7.217565810877318e-07, "relative_solution_error": 7.347465493942137e-15}], [{"accepted": true, "residual": 1.8761896871281385e-13, "bound": 1.6680335524115306e-06, "relative_solution_error": 8.736343813823036e-15}, {"accepted": true, "residual": 6.231258702382178e-14, "bound": 7.217565810877318e-07, "relative_solution_error": 7.347465493942137e-15}]]}, "accepted": true, "petsc_jax_relative_differences": [9.224076371906808e-15, 1.0361142787578126e-14], "petsc_last_iterations": 500, "jax_over_petsc": 1.0215904081661602}
+DENSITY_PROGRESS {"kind": "PROGRESS", "file": "sparse_matrix_coo_500.csv", "phase": "tangent_only_jvp", "backend": "PETSc", "stage": "first_call"}
+DENSITY_PROGRESS {"kind": "PROGRESS", "file": "sparse_matrix_coo_500.csv", "phase": "tangent_only_jvp", "backend": "PETSc", "stage": "warmup", "index": 1, "total": 1}
+DENSITY_PROGRESS {"kind": "PROGRESS", "file": "sparse_matrix_coo_500.csv", "phase": "tangent_only_jvp", "backend": "JAX_CSR", "stage": "first_call"}
+DENSITY_PROGRESS {"kind": "PROGRESS", "file": "sparse_matrix_coo_500.csv", "phase": "tangent_only_jvp", "backend": "JAX_CSR", "stage": "warmup", "index": 1, "total": 1}
+DENSITY_PROGRESS {"kind": "PROGRESS", "file": "sparse_matrix_coo_500.csv", "phase": "tangent_only_jvp", "backend": "PETSc", "stage": "sample", "index": 1, "total": 2}
+DENSITY_PROGRESS {"kind": "PROGRESS", "file": "sparse_matrix_coo_500.csv", "phase": "tangent_only_jvp", "backend": "JAX_CSR", "stage": "sample", "index": 1, "total": 2}
+DENSITY_PROGRESS {"kind": "PROGRESS", "file": "sparse_matrix_coo_500.csv", "phase": "tangent_only_jvp", "backend": "JAX_CSR", "stage": "sample", "index": 2, "total": 2}
+DENSITY_PROGRESS {"kind": "PROGRESS", "file": "sparse_matrix_coo_500.csv", "phase": "tangent_only_jvp", "backend": "PETSc", "stage": "sample", "index": 2, "total": 2}
+DENSITY_TIMING {"kind": "TIMING", "file": "sparse_matrix_coo_500.csv", "phase": "tangent_only_jvp", "first_s": {"PETSc": 14.489125955034979, "JAX_CSR": 15.268990328069776}, "samples_s": {"PETSc": [14.632354622939602, 14.629923640051857], "JAX_CSR": [14.953941464074887, 14.953026382951066]}, "median_s": {"PETSc": 14.631139131495729, "JAX_CSR": 14.953483923512977}, "checks": {"PETSc": [[{"accepted": true, "residual": 3.1379789353910846e-13, "bound": 7.217565810877318e-07, "relative_solution_error": 1.4292990660847072e-14}], [{"accepted": true, "residual": 3.1379789353910846e-13, "bound": 7.217565810877318e-07, "relative_solution_error": 1.4292990660847072e-14}], [{"accepted": true, "residual": 3.1379789353910846e-13, "bound": 7.217565810877318e-07, "relative_solution_error": 1.4292990660847072e-14}]], "JAX_CSR": [[{"accepted": true, "residual": 6.231258702382178e-14, "bound": 7.217565810877318e-07, "relative_solution_error": 7.347465493942137e-15}], [{"accepted": true, "residual": 6.231258702382178e-14, "bound": 7.217565810877318e-07, "relative_solution_error": 7.347465493942137e-15}], [{"accepted": true, "residual": 6.231258702382178e-14, "bound": 7.217565810877318e-07, "relative_solution_error": 7.347465493942137e-15}]]}, "accepted": true, "petsc_jax_relative_differences": [1.0361142787578126e-14], "petsc_last_iterations": 500, "jax_over_petsc": 1.0220314214170345}
+DENSITY_SUMMARY {"kind": "SUMMARY", "file": "sparse_matrix_coo_500.csv", "failed_phases": []}
+.
+=============================== warnings summary ===============================
+../../venvs/mpi-gpu/lib/python3.12/site-packages/jaxopt/__init__.py:59
+  /home/alberto/venvs/mpi-gpu/lib/python3.12/site-packages/jaxopt/__init__.py:59: DeprecationWarning: JAXopt is no longer maintained. See https://docs.jax.dev/en/latest/ for alternatives.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1 passed, 1 warning in 472.26s (0:07:52)
+[1792622551.490856] [alberto-office-desktop:531654:0]           async.c:714  UCX  DIAG  async handler table is not empty during exit (contains 1 elems)
+[1792622551.490862] [alberto-office-desktop:531654:0]          thread.c:433  UCX  DIAG  async thread still running (use count 1)
+[1792622551.490863] [alberto-office-desktop:531654:0]          thread.c:433  UCX  DIAG  async thread still running (use count 1)
+.
+=============================== warnings summary ===============================
+../../venvs/mpi-gpu/lib/python3.12/site-packages/jaxopt/__init__.py:59
+  /home/alberto/venvs/mpi-gpu/lib/python3.12/site-packages/jaxopt/__init__.py:59: DeprecationWarning: JAXopt is no longer maintained. See https://docs.jax.dev/en/latest/ for alternatives.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1 passed, 1 warning in 475.28s (0:07:55)
+[1792622076.824012] [alberto-office-desktop:531543:0]     ucp_context.c:2504 UCX  INFO  Version 1.21.0 (loaded from /home/alberto/ucx-cuda/lib/libucp.so.0)
+[1792622077.593653] [alberto-office-desktop:531543:0]          parser.c:2390 UCX  WARN  unused environment variable: UCX_HOME
+[1792622077.593653] [alberto-office-desktop:531543:0]          parser.c:2390 UCX  WARN  (set UCX_WARN_UNUSED_ENV_VARS=n to suppress this warning)
+[1792622077.593656] [alberto-office-desktop:531543:0]          parser.c:2399 UCX  INFO  UCX_* env variables: UCX_MEMTYPE_CACHE=n UCX_TLS=cuda,sm,self UCX_LOG_LEVEL=info
+[1792622077.598909] [alberto-office-desktop:531543:0]     ucp_context.c:2504 UCX  INFO  Version 1.21.0 (loaded from /home/alberto/ucx-cuda/lib/libucp.so.0)
+[1792622551.916618] [alberto-office-desktop:531543:0]           async.c:714  UCX  DIAG  async handler table is not empty during exit (contains 1 elems)
+[1792622551.916623] [alberto-office-desktop:531543:0]          thread.c:433  UCX  DIAG  async thread still running (use count 1)
+[1792622551.916624] [alberto-office-desktop:531543:0]          thread.c:433  UCX  DIAG  async thread still running (use count 1)

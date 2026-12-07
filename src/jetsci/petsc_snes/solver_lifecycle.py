@@ -11,6 +11,8 @@ import jax.experimental.sparse as jsparse
 from ..options import *
 from ..conversions import *
 from .solver import *
+from ..petsc_ksp.options import apply_preconditioner_side, apply_norm_type
+from ..petsc_ksp.options import apply_preconditioner_side, apply_norm_type
 
 
 from petsc4py import PETSc
@@ -29,7 +31,10 @@ _PETSC_PC_TYPES = {
     PreconditionerType.PETSC_NONE: "none",
     PreconditionerType.PETSC_JACOBI: "jacobi",
     PreconditionerType.PETSC_ILU: "ilu",
+    PreconditionerType.PETSC_ICC: "icc",
+    PreconditionerType.PETSC_AMG: "gamg",
 }
+
 
 
 # Stores a map from a key to the solver object, allowing reuse between nonlinear solve calls.
@@ -114,6 +119,7 @@ def _coo_jacobian_function(R: Callable, J: Callable | None):
 def _apply_snes_options(snes, options: SolverOptions):
     #DEBUG PRINT
     #print("calling solver_lifecycle _apply_snes_options")
+    snes.setDivergenceTolerance(10000)
     snes.setTolerances(
         rtol=options.nonlinear_relative_tol,
         atol=options.nonlinear_absolute_tol,
@@ -121,21 +127,39 @@ def _apply_snes_options(snes, options: SolverOptions):
         max_it=options.nonlinear_max_iter,
     )
 
+    snes.setType("newtonls")
+    snes.setMaxKSPFailures(options.nonlinear_max_iter + 1)
+    snes.getKSP().setErrorIfNotConverged(False)
+    snes.getLineSearch().setType("basic")
+
 
 def _apply_ksp_options(snes, options: SolverOptions):
     #DEBUG PRINT
     #print("calling solver_lifecycle _apply_ksp_options")
+    print("-----------------SETTING OPTIONS------------------")
     ksp = snes.getKSP()
     ksp.setType(_PETSC_KSP_TYPES[options.linear_solver_type])
     if hasattr(PETSc.KSP, "NormType"):
         ksp.setNormType(PETSc.KSP.NormType.UNPRECONDITIONED)
+    apply_preconditioner_side(ksp, options.linear_preconditioner_side)
+    apply_norm_type(ksp, options.linear_norm_type)
     ksp.setTolerances(
         rtol=options.linear_relative_tol,
         atol=options.linear_absolute_tol,
+        divtol=100000.0,
         max_it=options.linear_max_iter,
     )
     pc = ksp.getPC()
     pc.setType(_PETSC_PC_TYPES[options.linear_preconditioner_type])
+
+    if pc.getType() == "gamg":
+        prefix = pc.getOptionsPrefix() or ""
+        opts = PETSc.Options()
+        opts[prefix + "pc_gamg_aggressive_square_graph"] = "false"
+        pc.setFromOptions()
+        print("Configured SNES PC:", pc.getType(), "prefix:", repr(prefix))
+
+    #pc.setFactorLevels(2)
 
 
 def _apply_ksp_options_direct(ksp, options: LinearSolverOptions):
@@ -143,6 +167,9 @@ def _apply_ksp_options_direct(ksp, options: LinearSolverOptions):
     ksp.setType(_PETSC_KSP_TYPES[options.linear_solver_type])
     if hasattr(PETSc.KSP, "NormType"):
         ksp.setNormType(PETSc.KSP.NormType.UNPRECONDITIONED)
+    apply_preconditioner_side(ksp, options.linear_preconditioner_side)
+    #apply_amg_options(ksp)
+    apply_norm_type(ksp, options.linear_norm_type)
     ksp.setTolerances(
         rtol=options.linear_relative_tol,
         atol=options.linear_absolute_tol,
@@ -150,6 +177,7 @@ def _apply_ksp_options_direct(ksp, options: LinearSolverOptions):
     )
     pc = ksp.getPC()
     pc.setType(_PETSC_PC_TYPES[options.linear_preconditioner_type])
+    #pc.setFactorLevels(2)
 
 
 def build_petsc_snes_from_options(
@@ -237,6 +265,7 @@ def build_petsc_solver_with_reuse(
         solver = __solver_dict[options.solver_key][0]
         update_petsc_snes_callbacks(solver, R, J)
         update_petsc_snes_options(solver, options)
+        update_petsc_linear_solver_options(__solver_dict[options.solver_key][1], options)
 
         return solver, options
 
@@ -294,6 +323,14 @@ def destroy_petsc_solver(solver_key: int):
     solver = __solver_dict.pop(solver_key, None)
     if solver is None:
         return None
+    if hasattr(solver[0], "_derivative_contexts"):
+        from .differentiable_snes import clear_derivative_contexts, unregister_primitive_context
+        clear_derivative_contexts(solver[0])
+        unregister_primitive_context(solver_key)
+    if hasattr(solver[0], "_derivative_contexts"):
+        from .differentiable_snes import clear_derivative_contexts, unregister_primitive_context
+        clear_derivative_contexts(solver[0])
+        unregister_primitive_context(solver_key)
     solver[0].destroy()
     solver[1].destroy()
     if hasattr(PETSc, "garbage_cleanup"):
