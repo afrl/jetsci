@@ -3,7 +3,6 @@ from __future__ import annotations
 import jax
 import jax.numpy as jnp
 
-from . import petsc_snes
 from . import jax_newton_raph
 from .options import *
 
@@ -23,6 +22,7 @@ def build_solver_with_reuse(
                 x_0,
             )
         case NonlinearSolverType.PETSC_SNES:
+            from . import petsc_snes
             return petsc_snes.build_petsc_solver_with_reuse(
                 options,
                 R,

@@ -4,10 +4,18 @@ from .solver import (
     get_jax_solver_from_key,
     validate_jax_solver_options,
 )
+from .newton import (
+    NonlinearSolverConfig,
+    NonlinearSolveInfo,
+    newton_solve,
+)
 
 __all__ = [
     "JAXNewtonRaphsonSolver",
     "build_jax_solver_with_reuse",
     "get_jax_solver_from_key",
     "validate_jax_solver_options",
+    "NonlinearSolverConfig",
+    "NonlinearSolveInfo",
+    "newton_solve",
 ]
