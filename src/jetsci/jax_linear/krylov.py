@@ -568,6 +568,20 @@ def solve_direct(
     return x, info
 
 
+def solve_batched_direct(A: jax.Array, b: jax.Array) -> jax.Array:
+    """Solve batched dense linear systems ``A[e] @ x[e] = b[e]`` on GPU/CPU.
+
+    Supports ``A`` of shape ``(..., m, m)`` and ``b`` of shape ``(..., m)``
+    or ``(..., m, k)``, returning ``x`` with the exact same shape as ``b``.
+    Fully differentiable under ``jax.jacfwd`` and ``jax.grad``.
+    """
+    A_arr = jnp.asarray(A)
+    b_arr = jnp.asarray(b)
+    if b_arr.ndim == A_arr.ndim - 1:
+        return jnp.linalg.solve(A_arr, b_arr[..., None])[..., 0]
+    return jnp.linalg.solve(A_arr, b_arr)
+
+
 def resolve_solver_choices(
     n_dofs: int,
     config: LinearSolverConfig,

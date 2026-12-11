@@ -28,6 +28,7 @@ from .krylov import (
     solve_cg,
     solve_gmres,
     solve_direct,
+    solve_batched_direct,
     solve_linear,
 )
 
@@ -59,5 +60,6 @@ __all__ = [
     "solve_cg",
     "solve_gmres",
     "solve_direct",
+    "solve_batched_direct",
     "solve_linear",
 ]
