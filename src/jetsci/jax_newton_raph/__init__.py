@@ -9,6 +9,10 @@ from .newton import (
     NonlinearSolveInfo,
     newton_solve,
 )
+from .picard import (
+    PicardSolverConfig,
+    picard_solve,
+)
 
 __all__ = [
     "JAXNewtonRaphsonSolver",
@@ -18,4 +22,6 @@ __all__ = [
     "NonlinearSolverConfig",
     "NonlinearSolveInfo",
     "newton_solve",
+    "PicardSolverConfig",
+    "picard_solve",
 ]
