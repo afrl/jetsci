@@ -13,6 +13,10 @@ from .picard import (
     PicardSolverConfig,
     picard_solve,
 )
+from .fire import (
+    FIRESolverConfig,
+    fire_solve,
+)
 
 __all__ = [
     "JAXNewtonRaphsonSolver",
@@ -24,4 +28,6 @@ __all__ = [
     "newton_solve",
     "PicardSolverConfig",
     "picard_solve",
+    "FIRESolverConfig",
+    "fire_solve",
 ]
