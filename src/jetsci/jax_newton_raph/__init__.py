@@ -17,6 +17,17 @@ from .fire import (
     FIRESolverConfig,
     fire_solve,
 )
+from .lbfgs import (
+    LBFGSSolverConfig,
+    lbfgs_solve,
+)
+from .arc_length import (
+    ArcLengthConfig,
+    ArcLengthPath,
+    ArcLengthStepInfo,
+    arc_length_solve,
+    arc_length_step,
+)
 
 __all__ = [
     "JAXNewtonRaphsonSolver",
@@ -30,4 +41,11 @@ __all__ = [
     "picard_solve",
     "FIRESolverConfig",
     "fire_solve",
+    "LBFGSSolverConfig",
+    "lbfgs_solve",
+    "ArcLengthConfig",
+    "ArcLengthStepInfo",
+    "ArcLengthPath",
+    "arc_length_step",
+    "arc_length_solve",
 ]

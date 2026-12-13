@@ -179,6 +179,91 @@ def test_picard_exact_ift_jacfwd_and_grad_vs_finite_differences():
     np.testing.assert_allclose(grad_rev_prec, grad_fd, rtol=1e-7, atol=1e-8)
 
 
+def test_picard_anderson_acceleration_speedup_jit_vmap_and_ift():
+    """Verify Type-II Anderson Acceleration accelerates Picard, matches eager/JIT/vmap,
+    and preserves exact IFT sensitivities under jax.jacfwd and jax.grad.
+    """
+    A_of, _, w_obj, residual_fn = _make_nonsymmetric_state_dependent_system(14)
+    # Stronger state coupling so plain Picard needs noticeably more iterations than AA(5)
+    theta = jnp.array([0.5, 2.2, 1.4], dtype=jnp.float64)
+    u0 = jnp.zeros((14,), dtype=jnp.float64)
+
+    def lagged_solve_direct(u_k, p, rhs, *, transpose: bool = False):
+        A_k = A_of(u_k, p)
+        if transpose:
+            A_k = A_k.T
+        return solve_direct(A_k, rhs, symmetric=False)
+
+    cfg_plain = PicardSolverConfig(
+        max_iter=120,
+        rtol=1e-12,
+        atol=1e-13,
+        relaxation=0.7,
+        backtracking=True,
+        anderson_depth=0,
+        linear=LinearSolverConfig(rtol=1e-12, atol=1e-14, gmres_restart=20, max_iter=200),
+    )
+    cfg_aa = PicardSolverConfig(
+        max_iter=120,
+        rtol=1e-12,
+        atol=1e-13,
+        relaxation=0.7,
+        backtracking=True,
+        anderson_depth=5,
+        anderson_reg=1e-10,
+        linear=LinearSolverConfig(rtol=1e-12, atol=1e-14, gmres_restart=20, max_iter=200),
+    )
+
+    u_plain, info_plain = picard_solve(residual_fn, lagged_solve_direct, u0, theta, cfg_plain)
+    u_aa_eager, info_aa_eager = picard_solve(residual_fn, lagged_solve_direct, u0, theta, cfg_aa)
+
+    @jax.jit
+    def solve_aa_jit(p):
+        return picard_solve(residual_fn, lagged_solve_direct, u0, p, cfg_aa)
+
+    u_aa_jit, info_aa_jit = solve_aa_jit(theta)
+
+    assert bool(info_plain.converged)
+    assert bool(info_aa_eager.converged)
+    assert bool(info_aa_jit.converged)
+    # Anderson acceleration should substantially reduce outer iterations
+    assert int(info_aa_jit.iterations) < int(info_plain.iterations)
+    assert int(info_aa_eager.iterations) == int(info_aa_jit.iterations)
+    np.testing.assert_allclose(np.asarray(u_aa_jit), np.asarray(u_plain), rtol=1e-10, atol=1e-11)
+    np.testing.assert_allclose(np.asarray(u_aa_eager), np.asarray(u_aa_jit), rtol=1e-11, atol=1e-12)
+
+    # Exact IFT sensitivities under jax.jacfwd and jax.grad
+    def solve_u_aa(p):
+        u_s, _ = picard_solve(residual_fn, lagged_solve_direct, u0, p, cfg_aa)
+        return u_s
+
+    eps = 1e-6
+    jac_fd = np.zeros((14, 3), dtype=np.float64)
+    for j in range(3):
+        e_j = jnp.zeros(3, dtype=jnp.float64).at[j].set(eps)
+        jac_fd[:, j] = np.asarray((solve_u_aa(theta + e_j) - solve_u_aa(theta - e_j)) / (2.0 * eps))
+    grad_fd = np.asarray(u_aa_jit - w_obj) @ jac_fd
+
+    np.testing.assert_allclose(np.asarray(jax.jacfwd(solve_u_aa)(theta)), jac_fd, rtol=1e-7, atol=1e-8)
+    grad_aa = np.asarray(jax.grad(lambda p: 0.5 * jnp.sum((solve_u_aa(p) - w_obj) ** 2))(theta))
+    np.testing.assert_allclose(grad_aa, grad_fd, rtol=1e-7, atol=1e-8)
+
+    # vmap compatibility across a batch of parameters
+    theta_batch = jnp.stack(
+        [
+            jnp.linspace(0.3, 0.9, 6, dtype=jnp.float64),
+            jnp.linspace(1.0, 2.2, 6, dtype=jnp.float64),
+            jnp.linspace(0.5, 1.4, 6, dtype=jnp.float64),
+        ],
+        axis=1,
+    )
+    u_batch, info_batch = jax.jit(
+        jax.vmap(lambda p: picard_solve(residual_fn, lagged_solve_direct, u0, p, cfg_aa))
+    )(theta_batch)
+    assert u_batch.shape == (6, 14)
+    assert bool(jnp.all(info_batch.converged))
+
+
 def test_picard_config_validation():
     with pytest.raises(ValueError, match="relaxation"):
         PicardSolverConfig(relaxation=0.0)
@@ -186,3 +271,9 @@ def test_picard_config_validation():
         PicardSolverConfig(relaxation=1.5)
     with pytest.raises(ValueError, match="max_iter"):
         PicardSolverConfig(max_iter=0)
+    with pytest.raises(ValueError, match="anderson_depth"):
+        PicardSolverConfig(anderson_depth=-1)
+    with pytest.raises(ValueError, match="anderson_reg"):
+        PicardSolverConfig(anderson_reg=-1e-8)
+    with pytest.raises(ValueError, match="anderson_safeguard_factor"):
+        PicardSolverConfig(anderson_safeguard_factor=0.5)
