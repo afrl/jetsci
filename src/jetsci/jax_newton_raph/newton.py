@@ -18,7 +18,12 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from ..jax_linear.krylov import LinearSolveInfo, LinearSolverConfig, _is_traced
+from ..jax_linear.krylov import (
+    LinearSolveInfo,
+    LinearSolverConfig,
+    _in_jax_trace,
+    _is_traced,
+)
 
 
 @dataclass(frozen=True)
@@ -317,7 +322,7 @@ def newton_solve(
 
     @jax.custom_jvp
     def _solve_root(p_in, u0_in):
-        if _is_traced(p_in, u0_in):
+        if _in_jax_trace() or _is_traced(p_in, u0_in):
             return _newton_primal_traced(
                 residual_fn, tangent_solve_fn, u0_in, p_in, cfg, has_transpose_kwarg
             )

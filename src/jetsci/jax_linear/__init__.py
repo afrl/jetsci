@@ -10,6 +10,7 @@ from .solve_cg import cg_w_info
 from .preconditioners import build_preconditioner
 from .csr import CSRMatrix, build_ell_map_numpy, extract_nodal_blocks_csr
 from .gpu_preconditioners import (
+    AMGSymbolicHierarchy,
     PrecisionMode,
     IdentityPreconditioner,
     JacobiPreconditioner,
@@ -44,6 +45,7 @@ __all__ = [
     "CSRMatrix",
     "build_ell_map_numpy",
     "extract_nodal_blocks_csr",
+    "AMGSymbolicHierarchy",
     "PrecisionMode",
     "IdentityPreconditioner",
     "JacobiPreconditioner",

@@ -32,6 +32,7 @@ from ..jax_linear.krylov import (
     LinearSolverConfig,
     _as_apply_fn,
     _gmres_core,
+    _in_jax_trace,
     _is_traced,
 )
 from .newton import NonlinearSolveInfo, _accepts_transpose_kwarg, _call_tangent_solve
@@ -521,7 +522,7 @@ def picard_solve(
 
     @jax.custom_jvp
     def _solve_root(p_in, u0_in):
-        if _is_traced(p_in, u0_in):
+        if _in_jax_trace() or _is_traced(p_in, u0_in):
             return _picard_primal_traced(
                 residual_fn, lagged_solve_fn, u0_in, p_in, cfg, has_transpose_kwarg
             )

@@ -587,7 +587,7 @@ def test_resolve_solver_choices_and_solve_linear():
         has_nodal_blocks=True,
         reuse_operator=False,
         traced=True,
-    ) == ("cg", "block_jacobi")
+    ) == ("cg", "amg")
 
     assert resolve_solver_choices(
         2000,

@@ -17,6 +17,7 @@ import scipy.sparse.linalg as spla
 
 from .csr import CSRMatrix
 from .gpu_preconditioners import (
+    AMGSymbolicHierarchy,
     BlockJacobiPreconditioner,
     ChebyshevPreconditioner,
     IdentityPreconditioner,
@@ -107,7 +108,14 @@ def _as_transpose_apply_fn(M: Any, prototype: jax.Array) -> Callable[[jax.Array]
     return apply_T
 
 
+def _in_jax_trace() -> bool:
+    """Return True if currently inside an active JAX transformation/JIT trace."""
+    return isinstance(jnp.zeros((), dtype=jnp.float32), jax.core.Tracer)
+
+
 def _is_traced(*objs: Any) -> bool:
+    if _in_jax_trace():
+        return True
     for obj in objs:
         if obj is None:
             continue
@@ -115,6 +123,21 @@ def _is_traced(*objs: Any) -> bool:
             if isinstance(leaf, jax.core.Tracer):
                 return True
     return False
+
+
+def _preconditioner_label(preconditioner: Any, *, default: str | None = None) -> str:
+    """Map known JAX preconditioner classes to their canonical string labels."""
+    if isinstance(preconditioner, SmoothedAggregationAMG):
+        return "amg"
+    if isinstance(preconditioner, JacobiPreconditioner):
+        return "jacobi"
+    if isinstance(preconditioner, BlockJacobiPreconditioner):
+        return "block_jacobi"
+    if isinstance(preconditioner, ChebyshevPreconditioner):
+        return "chebyshev"
+    if isinstance(preconditioner, IdentityPreconditioner):
+        return "none"
+    return type(preconditioner).__name__ if default is None else default
 
 
 def _cg_core(
@@ -206,7 +229,12 @@ def solve_cg(
     """
     b = jnp.asarray(b)
     apply_M = _as_apply_fn(M)
-    prec_label = "none" if M is None else preconditioner_name
+    if M is None:
+        prec_label = "none"
+    elif preconditioner_name == "custom":
+        prec_label = _preconditioner_label(M, default="custom")
+    else:
+        prec_label = preconditioner_name
 
     def _cg_solve(mv, rhs):
         return _cg_core(mv, rhs, apply_M, rtol=rtol, atol=atol, max_iter=max_iter)
@@ -426,7 +454,12 @@ def solve_gmres(
     b = jnp.asarray(b)
     apply_M = _as_apply_fn(M)
     apply_M_T = _as_transpose_apply_fn(M, b)
-    prec_label = "none" if M is None else preconditioner_name
+    if M is None:
+        prec_label = "none"
+    elif preconditioner_name == "custom":
+        prec_label = _preconditioner_label(M, default="custom")
+    else:
+        prec_label = preconditioner_name
 
     def _primal_solve(mv, rhs):
         return _gmres_core(
@@ -626,9 +659,6 @@ def resolve_solver_choices(
                 prec = "jacobi"
             else:
                 prec = "none"
-    elif prec == "amg" and traced:
-        # Guard against TracerArrayConversionError if AMG was requested inside a trace.
-        prec = "block_jacobi" if block_size > 1 else ("chebyshev" if symmetric else "jacobi")
 
     return method, prec
 
@@ -650,6 +680,7 @@ def solve_linear(
     near_nullspace: np.ndarray | None = None,
     reuse_operator: bool = False,
     transpose_matvec: Callable[[jax.Array], jax.Array] | None = None,
+    amg_hierarchy: AMGSymbolicHierarchy | None = None,
 ) -> tuple[jax.Array, LinearSolveInfo]:
     """Unified entry point dispatching to CG, GMRES, or Direct GPU solvers."""
     cfg = LinearSolverConfig() if config is None else config
@@ -679,7 +710,7 @@ def solve_linear(
 
     if preconditioner is not None:
         M = preconditioner
-        prec_label = type(preconditioner).__name__
+        prec_label = _preconditioner_label(preconditioner)
     else:
         M = build_jax_preconditioner(
             prec_name,
@@ -691,6 +722,7 @@ def solve_linear(
             nodal_blocks=nodal_blocks,
             constrained_mask=constrained_mask,
             near_nullspace=near_nullspace,
+            amg_hierarchy=amg_hierarchy,
         )
         prec_label = prec_name
 
